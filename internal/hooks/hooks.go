@@ -26,10 +26,10 @@ const (
 	// offset/limit is denied in favour of indexed access.
 	ReadDenyBytes = 16384
 	// PostIndexBytes is the size above which a tool output is chunk-indexed.
-	// Lowered from 3072 to cover the many 1.4-3 KB outputs that otherwise pass
-	// through untouched; validated on 30 real 1.4-2 KB OpenCode outputs
-	// (evals/trace_quality_eval.py --corpus opencode): recovery accuracy 100%.
-	PostIndexBytes = 1400
+	// Lowered from 3072 to cover small outputs that otherwise pass through
+	// untouched; validated on real OpenCode outputs: 1.4-2 KB and 1-1.4 KB
+	// corpora both passed the trace gate with 100% recovery accuracy.
+	PostIndexBytes = 1000
 	// PostInlineBudget is the byte budget of intent-selected chunks shown inline.
 	PostInlineBudget = 8000
 )
@@ -246,7 +246,7 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	if target := len(text) * pct / 100; target < inlineBudget {
 		inlineBudget = target
 	}
-	if minBudget := envBound("TOKENSAVE_MIN_BUDGET", 800, 200, 8000); inlineBudget < minBudget {
+	if minBudget := envBound("TOKENSAVE_MIN_BUDGET", 600, 200, 8000); inlineBudget < minBudget {
 		inlineBudget = minBudget
 	}
 	var b strings.Builder
