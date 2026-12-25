@@ -321,18 +321,23 @@
     const costBox = $('cost-box');
     if (costBox) {
       const savedUsd = Number(s.estimatedSavedCostUsd || 0);
-      if (savedUsd > 0) {
+      const activeCtx = Number(s.activeContextTokens || 0);
+      const activeCost = Number(s.activeCostUsd || 0);
+      // Effective price per million context tokens; near-zero means the models
+      // in the active window are free, so show saved tokens rather than $0.00.
+      const pricePerM = activeCtx > 0 ? activeCost / activeCtx * 1e6 : 0;
+      if (savedUsd > 0 && pricePerM >= 0.01) {
         costBox.hidden = false;
         costBox.querySelector('small').textContent = '节省成本';
         $('saved-cost').textContent = `$${savedUsd.toFixed(2)}`;
-        costBox.title = `开启后累计估算节省 · 开启后成本 $${Number(s.activeCostUsd || 0).toFixed(2)}`;
+        costBox.title = `开启后累计估算节省 · 开启后成本 $${activeCost.toFixed(2)}`;
       } else {
         // Zero unit price (free model): show the saved token count instead.
         costBox.hidden = false;
         costBox.querySelector('small').textContent = '节省 Token';
         $('saved-cost').textContent = fmt(cumAvail ? s.estimatedCumulativeSavedTokens : s.savedTokens);
         $('saved-cost').style.color = 'var(--blue)';
-        costBox.title = '当前会话模型单价为 0，展示累计节省 Token';
+        costBox.title = '开启后模型单价为 0，展示累计节省 Token';
       }
     }
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
