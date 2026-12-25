@@ -163,13 +163,13 @@ python3 evals/quality_eval.py --fresh   # 报告写入 evals/reports/quality_eva
 tokensave serve --open      # http://127.0.0.1:7788
 ```
 
-页面只展示两个用户最关心的数字，并保留最近 8 条工具调用的 `节省 token / 输出质量` 摘要：
+页面只展示两个用户最关心的整体数字，不显示任何明细：
 
-- 大卡片 1：**节省 Token 数**（全时段过滤 + Hook）
+- 大卡片 1：**已节省 Token**（全时段过滤 + Hook）
 - 大卡片 2：**输出质量**（可评估 trace 的平均信息保留率、最低值、丢失关键行数）
-- 下方仅显示最近 8 条记录的 `time / tool / savedTokens / qualityScore`
+- 每 3 秒自动刷新，仅此而已
 
-详细的逐步 trace、span 原始 JSON、增大定位、CSV 导出都只通过 API 提供（开发者用，不占页面）：
+详细的逐步 trace、span 原始 JSON、每步增大/减少、CSV 导出都只通过 API 提供（开发者用，不占页面）：
 
 JSON API：
 
