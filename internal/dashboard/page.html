@@ -70,6 +70,8 @@
   .bar-legend{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:var(--muted);font-size:11.5px;flex-wrap:wrap}
   .bar-legend b{color:var(--text-2);font-family:var(--mono);font-weight:500}
   .channels{margin-top:20px;display:flex;flex-direction:column;gap:10px}
+  .more-btn{align-self:flex-start;margin-top:2px;padding:5px 11px;border-radius:8px;border:1px solid var(--border-soft);background:var(--surface);color:var(--muted);font:11.5px var(--sans);cursor:pointer;transition:border-color .15s,color .15s}
+  .more-btn:hover{border-color:var(--border);color:var(--text)}
   .channel{padding:11px 13px;border-radius:12px;background:var(--surface);border:1px solid var(--border-soft)}
   .ch-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:3px}
   .ch-name{font-size:12.5px;color:var(--text);font-weight:600}
@@ -171,12 +173,6 @@
           </div>
         </div>
         <div class="channels" id="channels"></div>
-          <div class="channel">
-            <div class="ch-top"><span class="ch-name">Hook 大输出索引<small id="ch-hook-events">—</small></span><span class="ch-pct" id="ch-hook-pct">—</span></div>
-            <div class="ch-detail"><span><b id="ch-hook-in">—</b> → <b id="ch-hook-out">—</b></span><span id="ch-hook-saved">—</span></div>
-            <div class="ch-bar hook"><i id="ch-hook-bar"></i></div>
-          </div>
-        </div>
       </article>
 
       <article class="card quality">
@@ -228,6 +224,7 @@
     return `${(n / 1048576).toFixed(2)} MB`;
   };
   const C = 2 * Math.PI * 50;
+  let channelsExpanded = false;
 
   function showError(msg) {
     const box = $('err');
@@ -246,7 +243,7 @@
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
     const ch = $('channels');
     ch.innerHTML = '';
-    bd.forEach((st, idx) => {
+    const renderChannel = (st, idx) => {
       const events = Number(st.events || 0);
       const raw = Number(st.rawBytes || 0);
       const out = Number(st.outputBytes || 0);
@@ -280,7 +277,17 @@
       if (raw <= 0) fill.style.background = 'transparent';
       bar.appendChild(fill); row.appendChild(bar);
       ch.appendChild(row);
-    });
+    };
+    const active = bd.filter(x => (Number(x.events) || 0) > 0 || (Number(x.rawBytes) || 0) > 0);
+    const idle = bd.filter(x => !active.includes(x));
+    active.forEach((st, i) => renderChannel(st, i));
+    if (idle.length) {
+      const btn = el('button', 'more-btn', channelsExpanded ? '收起未触发环节 ▴' : `展开全部环节（还有 ${idle.length} 个未触发）▾`);
+      btn.type = 'button';
+      btn.addEventListener('click', () => { channelsExpanded = !channelsExpanded; render(s); });
+      ch.appendChild(btn);
+      if (channelsExpanded) idle.forEach((st, i) => renderChannel(st, active.length + i));
+    }
 
     // Quality card
     const aq = s.answerQuality;
