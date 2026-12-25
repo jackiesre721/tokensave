@@ -257,6 +257,35 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	if rate > 100 {
 		rate = 100
 	}
+	channelRate := func(raw, saved int) float64 {
+		if raw <= 0 {
+			return 0
+		}
+		v := float64(saved) * 100 / float64(raw)
+		if v < 0 {
+			return 0
+		}
+		if v > 100 {
+			return 100
+		}
+		return round1(v)
+	}
+	hookOut := h.RawBytes - h.SavedBytes
+	if hookOut < 0 {
+		hookOut = 0
+	}
+	breakdown := []map[string]any{
+		{
+			"stage": "filter", "label": "命令输出过滤", "events": g.Commands,
+			"rawBytes": g.RawBytes, "outputBytes": g.OutBytes, "savedBytes": g.SavedBytes,
+			"savedTokens": filterTok, "ratePct": channelRate(g.RawBytes, g.SavedBytes),
+		},
+		{
+			"stage": "hook", "label": "Hook 大输出索引", "events": h.Events,
+			"rawBytes": h.RawBytes, "outputBytes": hookOut, "savedBytes": h.SavedBytes,
+			"savedTokens": hookTok, "ratePct": channelRate(h.RawBytes, h.SavedBytes),
+		},
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"project":           label,
 		"generatedAt":       time.Now().UTC().Format(time.RFC3339),
@@ -285,6 +314,7 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		"sourcesBytes":           src.Bytes,
 		"sourcesChunks":          src.Chunks,
 		"recallEntries":          s.ST.RecallCount(),
+		"breakdown":              breakdown,
 		"dbPath":                 s.DBPath,
 		"answerQuality":          loadAnswerQuality(),
 	})

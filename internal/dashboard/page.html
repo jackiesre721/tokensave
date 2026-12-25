@@ -85,7 +85,19 @@
   .bar>i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#10b981,#34d399 55%,#22d3ee);box-shadow:0 0 18px rgba(52,211,153,.45);transition:width .7s cubic-bezier(.22,1,.36,1)}
   .bar-legend{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:var(--dim);font-size:11.5px;flex-wrap:wrap}
   .bar-legend b{color:var(--muted);font-family:var(--mono);font-weight:500}
-  .mini-stats{display:flex;align-items:center;gap:20px;margin-top:auto;padding-top:24px;position:relative;z-index:1}
+  .channels{margin-top:22px;display:flex;flex-direction:column;gap:11px;position:relative;z-index:1}
+  .channel{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.025);border:1px solid rgba(148,163,184,.09)}
+  .ch-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}
+  .ch-name{font-size:12.5px;color:var(--text);font-weight:550}
+  .ch-name small{color:var(--dim);font-weight:400;font-family:var(--mono);margin-left:6px;font-size:11px}
+  .ch-pct{font:600 12.5px var(--mono);color:var(--green);white-space:nowrap}
+  .ch-detail{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11.5px;font-family:var(--mono)}
+  .ch-detail b{font-weight:500;color:var(--text)}
+  .ch-bar{margin-top:9px;height:4px;border-radius:99px;background:rgba(148,163,184,.1);overflow:hidden}
+  .ch-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#10b981,#34d399);transition:width .7s cubic-bezier(.22,1,.36,1)}
+  .ch-bar.hook i{background:linear-gradient(90deg,#22d3ee,#818cf8)}
+  .ch-bar.hook i{background:linear-gradient(90deg,#22d3ee,#818cf8)}
+  .mini-stats{display:flex;align-items:center;gap:20px;margin-top:20px;padding-top:0;position:relative;z-index:1}
   .mini{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.025);border:1px solid rgba(148,163,184,.09);flex:1;min-width:0}
   .mini b{display:block;font:600 19px var(--mono);color:var(--text);font-variant-numeric:tabular-nums}
   .mini span{display:block;margin-top:2px;color:var(--dim);font-size:11.5px}
@@ -178,10 +190,17 @@
             <span>处理原始输出 <b id="raw-bytes">—</b></span>
           </div>
         </div>
-        <div class="mini-stats">
-          <div class="mini"><b id="cmd-count">—</b><span>条过滤命令</span></div>
-          <div class="mini"><b id="hook-count">—</b><span>次 Hook 索引</span></div>
-          <div class="mini"><b id="src-count">—</b><span>个可检索来源</span></div>
+        <div class="channels" id="channels">
+          <div class="channel">
+            <div class="ch-top"><span class="ch-name">命令输出过滤<small id="ch-filter-events">—</small></span><span class="ch-pct" id="ch-filter-pct">—</span></div>
+            <div class="ch-detail"><span><b id="ch-filter-in">—</b> → <b id="ch-filter-out">—</b></span><span id="ch-filter-saved">—</span></div>
+            <div class="ch-bar"><i id="ch-filter-bar"></i></div>
+          </div>
+          <div class="channel">
+            <div class="ch-top"><span class="ch-name">Hook 大输出索引<small id="ch-hook-events">—</small></span><span class="ch-pct" id="ch-hook-pct">—</span></div>
+            <div class="ch-detail"><span><b id="ch-hook-in">—</b> → <b id="ch-hook-out">—</b></span><span id="ch-hook-saved">—</span></div>
+            <div class="ch-bar hook"><i id="ch-hook-bar"></i></div>
+          </div>
         </div>
       </article>
 
@@ -248,9 +267,19 @@
     $('bar').style.width = `${rate}%`;
     $('saved-bytes').textContent = bytes(s.savedBytes);
     $('raw-bytes').textContent = bytes(s.rawBytesProcessed);
-    $('cmd-count').textContent = fmt(s.filteredCommands);
-    $('hook-count').textContent = fmt(s.hookIndexEvents);
-    $('src-count').textContent = fmt(s.sources || 0);
+    const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
+    const f = bd.find(x => x.stage === 'filter') || {};
+    const hk = bd.find(x => x.stage === 'hook') || {};
+    const setCh = (key, stage, totalTok) => {
+      $(`ch-${key}-events`).textContent = `${fmt(stage.events || 0)} 次`;
+      $(`ch-${key}-pct`).textContent = `省 ${Number(stage.ratePct || 0).toFixed(1)}%`;
+      $(`ch-${key}-in`).textContent = bytes(stage.rawBytes);
+      $(`ch-${key}-out`).textContent = bytes(stage.outputBytes);
+      $(`ch-${key}-saved`).textContent = `省 ${fmt(stage.savedTokens || 0)} tok · ${bytes(stage.savedBytes)}`;
+      $(`ch-${key}-bar`).style.width = `${Math.max(0, Math.min(100, Number(stage.ratePct || 0)))}%`;
+    };
+    setCh('filter', f);
+    setCh('hook', hk);
 
     // Quality card
     const aq = s.answerQuality;
