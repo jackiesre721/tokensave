@@ -37,7 +37,7 @@ func prop(typ, desc string) map[string]any { return map[string]any{"type": typ, 
 var toolList = []map[string]any{
 	{
 		"name":        "ts_execute",
-		"description": "Run a short code snippet (python, node, bash, ruby, php, perl, go) in a sandboxed child process and return exit code + output. Use this instead of dumping big computations/analysis into context: output is indexed and only the chunks most relevant to `intent` are shown inline; the full output remains searchable with ts_search({source}).",
+		"description": "Run a short code snippet in a sandbox (python,node,bash,ruby,php,perl,go); large output is indexed and only intent-relevant chunks are returned inline, full text searchable via ts_search.",
 		"inputSchema": schemaObj(map[string]any{
 			"language":  prop("string", "python|node|bash|ruby|php|perl|go (default: detect from code)"),
 			"code":      prop("string", "source code to run (stdin-based; for go a main.go is generated)"),
@@ -48,14 +48,14 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_batch",
-		"description": "Run several shell commands in one call; each command's output is passed through tokensave filters and large outputs are indexed and summarized by intent, so only a small digest enters context.",
+		"description": "Run several shell commands in one call; outputs are filtered/indexed with a small digest.",
 		"inputSchema": schemaObj(map[string]any{
 			"commands": prop("array", "shell commands to run sequentially"),
 		}, "commands"),
 	},
 	{
 		"name":        "ts_index",
-		"description": "Index a file, directory, URL or inline text content into searchable chunks (stored as source sN). Use before answering questions about large documents/logs/web pages or to make files retrievable with ts_search.",
+		"description": "Index a file, directory, URL or inline text into searchable chunks (source sN) for ts_search.",
 		"inputSchema": schemaObj(map[string]any{
 			"path":    prop("string", "file or directory path (relative to project root)"),
 			"content": prop("string", "inline text content to index"),
@@ -65,7 +65,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_search",
-		"description": "Search indexed sources and chunks (files, command outputs, web pages, ts_execute outputs) with hybrid FTS5 (porter + trigram + substring fallback) ranking. Returns small snippets, not whole files.",
+		"description": "Search indexed sources and past tool outputs; returns matching snippets (queries, source, limit, sort, scope).",
 		"inputSchema": schemaObj(map[string]any{
 			"queries": prop("array", "search queries (or `query` string); multiple queries are fused with RRF"),
 			"query":   prop("string", "single search query"),
@@ -79,7 +79,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_resume",
-		"description": "Recover session state after compaction: compact digest of recent commands, errors, indexed sources and decisions. Without seq returns the digest (bounded); with seq returns the full body of event #seq (including indexed chunk map).",
+		"description": "Compact digest of recent commands, errors, indexed sources and decisions; pass seq for one event body.",
 		"inputSchema": schemaObj(map[string]any{
 			"session": prop("string", "session id (default: current)"),
 			"seq":     prop("integer", "event seq to expand"),
@@ -88,12 +88,12 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_stats",
-		"description": "Show token-savings stats (commands filtered, tokens saved, recalls, indexed sources/chunks, code graph status).",
+		"description": "Show token-savings and index status.",
 		"inputSchema": schemaObj(map[string]any{}),
 	},
 	{
 		"name":        "ts_purge",
-		"description": "Delete stored events, indexed sources and (with scope=all) command history/recall data for the current session, the project, or everything.",
+		"description": "Delete stored events, indexed sources or command history (optionally olderThanDays).",
 		"inputSchema": schemaObj(map[string]any{
 			"scope":         prop("string", "session (default) | project | all"),
 			"olderThanDays": prop("integer", "only delete rows older than N days"),
@@ -101,7 +101,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_explore",
-		"description": "PRIMARY code tool (codegraph): explore the codebase for a query and return budgeted source code of the most relevant files/symbols with line ranges, plus relations (callers/callees) and other relevant files. Use this BEFORE reading files or grepping for any code question such as 'how does X work', 'where is Y implemented', 'what calls Z'. More token-efficient than reading whole files.",
+		"description": "PRIMARY code tool: explore the codebase for a query and return budgeted source, declarations, line ranges and call relations.",
 		"inputSchema": schemaObj(map[string]any{
 			"query":    prop("string", "natural language query or symbol names, e.g. 'user login flow', 'CreateOrder'"),
 			"maxFiles": prop("integer", "max files whose source is shown (default 8, max 20)"),
@@ -109,7 +109,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_search_symbols",
-		"description": "Search code graph symbols (functions, methods, classes, types, variables) by name/qualified name/signature with FTS ranking. Returns kind, qualified name, file:line, exported flag.",
+		"description": "Search code symbols by name/kind; returns file:line definitions.",
 		"inputSchema": schemaObj(map[string]any{
 			"query": prop("string", "symbol name or keywords"),
 			"kind":  prop("string", "filter kind: function|method|class|struct|interface|type_alias|enum|variable|constant|file"),
@@ -118,7 +118,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_callers",
-		"description": "Find callers of a symbol (reverse call graph; includes extends/implements/references edges).",
+		"description": "List callers of a symbol.",
 		"inputSchema": schemaObj(map[string]any{
 			"symbol": prop("string", "symbol name, qualified name, or node id"),
 			"limit":  prop("integer", "max results (default 15)"),
@@ -126,7 +126,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_callees",
-		"description": "Find what a symbol calls (forward call graph), with resolution of callees to definitions where possible.",
+		"description": "List callees of a symbol.",
 		"inputSchema": schemaObj(map[string]any{
 			"symbol": prop("string", "symbol name, qualified name, or node id"),
 			"limit":  prop("integer", "max results (default 20)"),
@@ -134,7 +134,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_impact",
-		"description": "Analyze the impact of changing a symbol: reverse call graph BFS up to depth N, listing affected symbols with distance.",
+		"description": "Reverse call-graph impact analysis for a symbol up to depth N.",
 		"inputSchema": schemaObj(map[string]any{
 			"symbol": prop("string", "symbol name, qualified name, or node id"),
 			"depth":  prop("integer", "max depth (default 2, max 4)"),
@@ -142,7 +142,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_node",
-		"description": "Get details of a specific code symbol: kind, qualified name, file:line range, signature, docstring, callers/callees counts and (optionally) its source code. `symbol` accepts name, qualified name, node id, or path:line.",
+		"description": "Get details/source of a code symbol (name, node id, or path:line).",
 		"inputSchema": schemaObj(map[string]any{
 			"symbol":      prop("string", "symbol name, qualified name, node id, or path:line"),
 			"includeCode": prop("boolean", "include source lines (default true)"),
@@ -150,26 +150,26 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_files",
-		"description": "List indexed project files with language, node and edge counts. Useful to see what the code graph covers.",
+		"description": "List indexed code files.",
 		"inputSchema": schemaObj(map[string]any{
 			"limit": prop("integer", "max files (default 60)"),
 		}),
 	},
 	{
 		"name":        "ts_status",
-		"description": "Code graph status for the project: indexed files, nodes, edges, languages, last sync time.",
+		"description": "Show tokensave and code-graph index status.",
 		"inputSchema": schemaObj(map[string]any{}),
 	},
 	{
 		"name":        "ts_acp_status",
-		"description": "Show conversation-folding (ACP) state for the current session: active blocks, compressed tokens, next ref.",
+		"description": "Show ACP conversation status.",
 		"inputSchema": schemaObj(map[string]any{
 			"session": prop("string", "session id (default: current)"),
 		}),
 	},
 	{
 		"name":        "ts_compress",
-		"description": "Fold conversation ref ranges into summary blocks (ACP kernel, billion-context style). Ranges are mNNNNN refs assigned monotonically to conversation messages; summaries must be self-contained (>=30 chars). Protected recent messages are never hidden.",
+		"description": "Fold conversation ref ranges (mNNNNN) into summary blocks.",
 		"inputSchema": schemaObj(map[string]any{
 			"session": prop("string", "session id (default: current)"),
 			"ranges":  prop("array", "objects {startRef,endRef,summary,topic?}"),
@@ -177,7 +177,7 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "ts_decompress",
-		"description": "Deactivate a folded block by id (b0, b1, ...) so its original messages are restored on next render; returns the block summary for reference.",
+		"description": "Expand a compressed summary block back to its refs.",
 		"inputSchema": schemaObj(map[string]any{
 			"session": prop("string", "session id (default: current)"),
 			"blockId": prop("string", "block id, e.g. b0"),

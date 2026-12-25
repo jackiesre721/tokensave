@@ -15,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	"tokensave/internal/store"
+
+	"tokensave/internal/filter"
 )
 
 const (
@@ -124,6 +126,8 @@ type IndexResult struct {
 
 // IndexText stores content in the store and indexes it in both FTS tables.
 func IndexText(st *store.Store, project, session, agent, kind, label, content string) (IndexResult, error) {
+	label = filter.RedactSecrets(label)
+	content = filter.RedactSecrets(content)
 	chunks := ChunkText(content, DefaultChunkBytes)
 	now := time.Now().Unix()
 	st.Mu().Lock()

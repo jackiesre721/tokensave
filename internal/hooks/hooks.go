@@ -198,7 +198,7 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	if st == nil {
 		return map[string]any{"action": "allow"}
 	}
-	label := str(hc.Args, "command", "filePath", "file_path", "path", "url")
+	label := filter.RedactSecrets(str(hc.Args, "command", "filePath", "file_path", "path", "url"))
 	if label == "" {
 		label = hc.Tool + " output"
 	}

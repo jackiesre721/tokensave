@@ -121,7 +121,7 @@ func Run(st *store.Store, cmd string, opts Options) Result {
 	// Store the original when it is large enough to be worth recalling.
 	hash := ""
 	if st != nil && rawBytes >= opts.RecallMin && rawBytes > len(out) {
-		if h, err := st.PutRecall(cmd, raw); err == nil {
+		if h, err := st.PutRecall(cmd, filter.RedactSecrets(raw)); err == nil {
 			hash = h
 		}
 	}
@@ -148,7 +148,7 @@ func Run(st *store.Store, cmd string, opts Options) Result {
 	} else if truncated {
 		// ensure raw can still be recovered
 		if st != nil {
-			if h, err := st.PutRecall(cmd, raw); err == nil {
+			if h, err := st.PutRecall(cmd, filter.RedactSecrets(raw)); err == nil {
 				hash = h
 				out = strings.TrimRight(out, "\n") + fmt.Sprintf("\n[tokensave recall %s — full %d-byte output: `tokensave recall %s`]", hash, rawBytes, hash)
 			}
