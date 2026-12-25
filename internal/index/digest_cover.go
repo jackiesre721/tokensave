@@ -46,8 +46,11 @@ type coverCand struct {
 	seq      int
 	tokens   []string
 	critical bool
+	decl     bool
 	chosen   bool
 }
+
+var coverDeclRe = regexp.MustCompile(`^(?:\d+[:\-\t]\s*)?(?:export\s+|default\s+|async\s+|public\s+|private\s+|pub\s+)*(?:function|class|interface|type|enum|const|let|var|def|func|struct|impl|trait|fn|package)\b`)
 
 // intentWords extracts meaningful keywords from the tool command / file path
 // so the digest can prioritise lines relevant to what the agent asked for.
@@ -151,7 +154,7 @@ func CoverageDigestWithIntent(chunks []Chunk, budgetBytes int, intent string) st
 				continue
 			}
 			crit := strings.Contains(t, "error") || strings.Contains(t, "Error") || strings.Contains(t, "FAIL") || strings.Contains(t, "fail") || strings.Contains(t, "panic") || strings.Contains(t, "warn") || strings.Contains(t, "timeout")
-			c := &coverCand{chunk: ci, line: line, seq: seq, tokens: coverTokens(line), critical: crit}
+			c := &coverCand{chunk: ci, line: line, seq: seq, tokens: coverTokens(line), critical: crit, decl: coverDeclRe.MatchString(t)}
 			seq++
 			cands = append(cands, c)
 			byChunk[ci] = append(byChunk[ci], len(cands)-1)
@@ -189,6 +192,9 @@ func CoverageDigestWithIntent(chunks []Chunk, budgetBytes int, intent string) st
 		}
 		if c.critical {
 			g *= 2
+		}
+		if c.decl {
+			g *= 1.25
 		}
 		if len(intentWords) > 0 {
 			hits := 0

@@ -1,12 +1,33 @@
 {
   "schemaVersion": 1,
-  "evaluatedAt": "2026-12-25T04:11:09Z",
+  "evaluatedAt": "2026-12-25T04:25:03Z",
   "benchmark": "evals/trace_quality_eval.py",
   "project": "openidea",
   "model_requested": "haiku",
   "digestPct": 38,
   "questions": 30,
   "sources": [
+    {
+      "id": 7,
+      "project": "carbon-web",
+      "label": "grep -n \"ERROR\\|Exception\\|Caused by\" /tmp/carbos-carbon.log | tail -20",
+      "bytes": 1883,
+      "facts": 2
+    },
+    {
+      "id": 10,
+      "project": "carbon-web",
+      "label": "cd /tmp && python3 - <<'PY'\np='/tmp/smoke_edit.py'\ns=open(p).read()\ns=s.replace('''        page.wait_for_url(f\"**/vessels/{pid}\", timeout=15000)\n        page.wait_for_load_state(\"networkidle\")''','''        page.wait_for_url(\"**/vessels\", timeout=15000)\n        page.wait_for_load_state(\"networkidle\")\n        page.goto(f\"http://localhost:5173/vessels/{pid}\", wait_until=\"networkidle\")''')\nopen(p,'w'",
+      "bytes": 1952,
+      "facts": 1
+    },
+    {
+      "id": 12,
+      "project": "carbon-web",
+      "label": "cat > /tmp/smoke_create.py <<'PY'\nfrom playwright.sync_api import sync_playwright\n\nerrors = []\nwith sync_playwright() as p:\n    browser = p.chromium.launch()\n    page = browser.new_page(viewport={\"width\": 1440, \"height\": 1100})\n    page.on(\"console\", lambda m: errors.append(f\"{m.type}: {m.text}\") if m.type == \"error\" else None)\n    page.on(\"pageerror\", lambda e: errors.append(f\"pageerror: {e}\"))\n ",
+      "bytes": 1679,
+      "facts": 1
+    },
     {
       "id": 16,
       "project": "carbon-web",
@@ -22,11 +43,39 @@
       "facts": 1
     },
     {
+      "id": 24,
+      "project": "carbon-web",
+      "label": "cat > /tmp/smoke_status.py <<'PY'\nfrom playwright.sync_api import sync_playwright\n\npid = open(\"/tmp/status_test_pid\").read().strip()\nwith sync_playwright() as p:\n    browser = p.chromium.launch()\n    page = browser.new_page(viewport={\"width\": 1440, \"height\": 1100})\n    page.goto(f\"http://localhost:5173/vessels/{pid}\", wait_until=\"networkidle\")\n    if \"/login\" in page.url:\n        page.get_by_role(",
+      "bytes": 1697,
+      "facts": 1
+    },
+    {
+      "id": 26,
+      "project": "carbon-web",
+      "label": "/Users/richie/.workbuddy/binaries/python/versions/3.13.12/bin/python3.13 /tmp/smoke_status.py",
+      "bytes": 1768,
+      "facts": 1
+    },
+    {
+      "id": 27,
+      "project": "carbon-web",
+      "label": "cd /tmp && python3 - <<'PY'\np='/tmp/smoke_status.py'\ns=open(p).read()\ns=s.replace('''    page.locator(\".vessel-hero-actions button\").click()\n    page.locator(\".ant-modal-confirm-btns button\", has_text=\"停用\").click()''','''    page.locator(\".vessel-hero-actions button\").click()\n    page.wait_for_timeout(500)\n    modal = page.locator(\".ant-modal\").last\n    print(\"confirm text:\", modal.inner_text().re",
+      "bytes": 1957,
+      "facts": 1
+    },
+    {
       "id": 34,
       "project": "carbon-web",
       "label": "cd /Users/richie/carbon-web && sed -n 390,430p src/pages/VoyagesPage.tsx",
       "bytes": 1732,
       "facts": 1
+    },
+    {
+      "id": 36,
+      "project": "carbon-web",
+      "label": "cd /Users/richie/carbos-saas && sed -n 636,660p db/saas_rbac_mt.sql",
+      "bytes": 1578,
+      "facts": 2
     },
     {
       "id": 40,
@@ -54,6 +103,13 @@
       "project": "carbon-web",
       "label": "cd /Users/richie/carbon-web && python3 - <<'EOF'\np='e2e/ledger-bdn.spec.ts'\ns=open(p).read()\ns=s.replace(\"  // 按船舶筛选\\n\", \"  page.on('request', (request) => { if (request.url().includes('/ledger/bdn?')) console.log('REQ', request.url()) })\\n  // 按船舶筛选\\n\")\nopen(p,'w').write(s)\nEOF\npnpm exec playwright test e2e/ledger-bdn.spec.ts --reporter=line 2>&1 | tail -30",
       "bytes": 1547,
+      "facts": 1
+    },
+    {
+      "id": 65,
+      "project": "carbon-web",
+      "label": "/Users/richie/carbos-saas/carbos-carbon/src/main/resources/application.yml",
+      "bytes": 1719,
       "facts": 1
     },
     {
@@ -120,87 +176,17 @@
       "facts": 1
     },
     {
+      "id": 122,
+      "project": "carbon-web",
+      "label": "cd /Users/richie/carbos-saas && grep -n \"CREATE TABLE \\`sys_attachment\\`\" -A 25 db/saas_rbac_mt.sql | head -35",
+      "bytes": 1607,
+      "facts": 2
+    },
+    {
       "id": 124,
       "project": "carbon-web",
       "label": "cd /Users/richie/carbon-web && npx playwright test e2e/reports.spec.ts --reporter=line 2>&1 | tail -80",
       "bytes": 1574,
-      "facts": 1
-    },
-    {
-      "id": 129,
-      "project": "carbon-web",
-      "label": "cd /Users/richie/carbon-web && cat package.json; echo ===; cat src/components/export.ts | head -60; grep -rn \"saveBlob\\|exportCsv\\|exportXlsx\" src/pages src/components | head -20",
-      "bytes": 2012,
-      "facts": 1
-    },
-    {
-      "id": 135,
-      "project": "carbon-web",
-      "label": "cd /Users/richie/carbon-web && npx playwright test e2e/voyages.spec.ts 2>&1 | tail -60",
-      "bytes": 1980,
-      "facts": 1
-    },
-    {
-      "id": 144,
-      "project": "carbon-web",
-      "label": "cd /Users/richie/carbon-web && npx playwright test e2e/ledger-ledger.spec.ts -g \"周期台账\" --reporter=line 2>&1 | tail -40",
-      "bytes": 1469,
-      "facts": 1
-    },
-    {
-      "id": 153,
-      "project": "carbon-web",
-      "label": "cd /Users/richie/carbon-web && ls src/pages | head -80 && grep -rn \"export\" src/api/*.ts | grep -i \"download\\|export\" | head -20",
-      "bytes": 1957,
-      "facts": 1
-    },
-    {
-      "id": 165,
-      "project": "carbon-web",
-      "label": "cd /Users/richie/carbon-web && grep -n \"imo\" src/pages/vesselMapping.ts src/pages/vesselFleet.ts src/pages/VesselsPage.tsx | head -40",
-      "bytes": 1544,
-      "facts": 1
-    },
-    {
-      "id": 173,
-      "project": "carbon-web",
-      "label": "cd /Users/richie/carbon-web && grep -n \"statusOptions\\|type CalcStatus\" src/pages/CalculationPage.tsx src/api/compliance.ts | head -10 && sed -n '40,70p' src/pages/CalculationPage.tsx",
-      "bytes": 1946,
-      "facts": 1
-    },
-    {
-      "id": 205,
-      "project": "carbon-web",
-      "label": "cd /Users/richie/carbon-web && sed -n 340,395p src/theme.css; echo ===; sed -n 4115,4130p src/theme.css; echo \"=== theme stat-value\"; sed -n 340,355p src/theme.css",
-      "bytes": 1895,
-      "facts": 1
-    },
-    {
-      "id": 208,
-      "project": "carbon-web",
-      "label": "/Users/richie/carbon-web/src/pages/ReportsPage.tsx",
-      "bytes": 1658,
-      "facts": 2
-    },
-    {
-      "id": 209,
-      "project": "carbon-web",
-      "label": "/Users/richie/carbon-web/src/pages/ReportsPage.tsx",
-      "bytes": 1860,
-      "facts": 1
-    },
-    {
-      "id": 212,
-      "project": "carbon-web",
-      "label": "/Users/richie/carbon-web/src/pages/SubmissionsPage.tsx",
-      "bytes": 2048,
-      "facts": 1
-    },
-    {
-      "id": 213,
-      "project": "carbon-web",
-      "label": "/Users/richie/carbon-web/src/index.css",
-      "bytes": 1456,
       "facts": 1
     }
   ],
@@ -209,33 +195,33 @@
       "questions": 30,
       "passed": 30,
       "accuracy_pct": 100.0,
-      "context_bytes_total": 52632,
-      "input_tokens_total": 20162,
-      "output_tokens_total": 2076,
-      "cost_usd": 0.140398
+      "context_bytes_total": 52057,
+      "input_tokens_total": 19913,
+      "output_tokens_total": 2346,
+      "cost_usd": 0.146335
     },
     "compressed": {
       "questions": 30,
-      "passed": 15,
-      "accuracy_pct": 50.0,
-      "context_bytes_total": 20281,
-      "input_tokens_total": 11502,
-      "output_tokens_total": 4828,
-      "cost_usd": 0.167554
+      "passed": 10,
+      "accuracy_pct": 33.3,
+      "context_bytes_total": 16251,
+      "input_tokens_total": 10302,
+      "output_tokens_total": 6406,
+      "cost_usd": 0.19582
     },
     "recovery": {
       "questions": 30,
       "passed": 30,
       "accuracy_pct": 100.0,
-      "context_bytes_total": 49080,
-      "input_tokens_total": 19982,
-      "output_tokens_total": 2067,
-      "cost_usd": 0.139489
+      "context_bytes_total": 44611,
+      "input_tokens_total": 18602,
+      "output_tokens_total": 2285,
+      "cost_usd": 0.132567
     }
   },
   "keptPct": {
-    "compressed": 38.5,
-    "recovery": 93.3
+    "compressed": 31.2,
+    "recovery": 85.7
   },
   "recoveryHitsPct": 100.0,
   "rawMinusRecoveryPp": 0.0,
@@ -248,14 +234,64 @@
     "raw": [],
     "compressed": [
       {
-        "qid": "s16-loadVessel",
-        "question": "What is the parameter list of `loadVessel`? Reply with the parameter list only.",
-        "key": "loadVessel",
-        "value": "key: string",
+        "qid": "s7-message",
+        "question": "What is the exact value of `message`? Reply with the value only.",
+        "key": "message",
+        "value": "IMO",
         "recovery_hit": true,
         "answer": "INSUFFICIENT_INFO",
-        "source_id": 16,
-        "label": "cd /Users/richie/carbon-web && grep -n \"VesselPhotoGallery\\|savePhotos\\|saveVesselPhotos\\|photos\" src/pages/VesselDetailPage.tsx | head -20; echo \"=== imports\"; sed -n 1,40p src/pages/VesselDetailPage.tsx"
+        "source_id": 7,
+        "label": "grep -n \"ERROR\\|Exception\\|Caused by\" /tmp/carbos-carbon.log | tail -20"
+      },
+      {
+        "qid": "s10-strict",
+        "question": "What is the exact value of `strict`? Reply with the value only.",
+        "key": "strict",
+        "value": "True",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 10,
+        "label": "cd /tmp && python3 - <<'PY'\np='/tmp/smoke_edit.py'\ns=open(p).read()\ns=s.replace('''        page.wait_for_url(f\"**/vessels/{pid}\", timeout=15000)\n        page.wait_for_load_state(\"networkidle\")''','''        page.wait_for_url(\"**/vessels\", timeout=15000)\n        page.wait_for_load_state(\"networkidle\")\n        page.goto(f\"http://localhost:5173/vessels/{pid}\", wait_until=\"networkidle\")''')\nopen(p,'w'"
+      },
+      {
+        "qid": "s12-strict",
+        "question": "What is the exact value of `strict`? Reply with the value only.",
+        "key": "strict",
+        "value": "True",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 12,
+        "label": "cat > /tmp/smoke_create.py <<'PY'\nfrom playwright.sync_api import sync_playwright\n\nerrors = []\nwith sync_playwright() as p:\n    browser = p.chromium.launch()\n    page = browser.new_page(viewport={\"width\": 1440, \"height\": 1100})\n    page.on(\"console\", lambda m: errors.append(f\"{m.type}: {m.text}\") if m.type == \"error\" else None)\n    page.on(\"pageerror\", lambda e: errors.append(f\"pageerror: {e}\"))\n "
+      },
+      {
+        "qid": "s24-strict",
+        "question": "What is the exact value of `strict`? Reply with the value only.",
+        "key": "strict",
+        "value": "True",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 24,
+        "label": "cat > /tmp/smoke_status.py <<'PY'\nfrom playwright.sync_api import sync_playwright\n\npid = open(\"/tmp/status_test_pid\").read().strip()\nwith sync_playwright() as p:\n    browser = p.chromium.launch()\n    page = browser.new_page(viewport={\"width\": 1440, \"height\": 1100})\n    page.goto(f\"http://localhost:5173/vessels/{pid}\", wait_until=\"networkidle\")\n    if \"/login\" in page.url:\n        page.get_by_role("
+      },
+      {
+        "qid": "s26-strict",
+        "question": "What is the exact value of `strict`? Reply with the value only.",
+        "key": "strict",
+        "value": "True",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 26,
+        "label": "/Users/richie/.workbuddy/binaries/python/versions/3.13.12/bin/python3.13 /tmp/smoke_status.py"
+      },
+      {
+        "qid": "s27-strict",
+        "question": "What is the exact value of `strict`? Reply with the value only.",
+        "key": "strict",
+        "value": "True",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 27,
+        "label": "cd /tmp && python3 - <<'PY'\np='/tmp/smoke_status.py'\ns=open(p).read()\ns=s.replace('''    page.locator(\".vessel-hero-actions button\").click()\n    page.locator(\".ant-modal-confirm-btns button\", has_text=\"停用\").click()''','''    page.locator(\".vessel-hero-actions button\").click()\n    page.wait_for_timeout(500)\n    modal = page.locator(\".ant-modal\").last\n    print(\"confirm text:\", modal.inner_text().re"
       },
       {
         "qid": "s34-formatUtcMinute",
@@ -268,6 +304,16 @@
         "label": "cd /Users/richie/carbon-web && sed -n 390,430p src/pages/VoyagesPage.tsx"
       },
       {
+        "qid": "s40-cii_voyage_adjustments",
+        "question": "What is the exact value of `cii_voyage_adjustments`? Reply with the value only.",
+        "key": "cii_voyage_adjustments",
+        "value": "CII 航次调整",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 40,
+        "label": "cd /Users/richie/carbon-web && sed -n 60,100p src/pages/shipwatch-form.tsx"
+      },
+      {
         "qid": "s45-ledgerRowOf",
         "question": "What is the parameter list of `ledgerRowOf`? Reply with the parameter list only.",
         "key": "ledgerRowOf",
@@ -276,6 +322,16 @@
         "answer": "INSUFFICIENT_INFO",
         "source_id": 45,
         "label": "cd /Users/richie/carbon-web && grep -n \"export const ledgerRows\" -A 12 src/demo/records.ts | head -20"
+      },
+      {
+        "qid": "s60-Expected",
+        "question": "What is the exact value of `Expected`? Reply with the value only.",
+        "key": "Expected",
+        "value": "visible",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 60,
+        "label": "cd /Users/richie/carbon-web && sed -i '' \"s#page.goto('/login')#page.goto('http://localhost:5173/login')#; s#page.goto('/ledger')#page.goto('http://localhost:5173/ledger')#\" e2e/ledger-bdn.spec.ts && pnpm exec playwright test e2e/ledger-bdn.spec.ts --reporter=line 2>&1 | tail -50"
       },
       {
         "qid": "s61-Expected",
@@ -298,16 +354,6 @@
         "label": "cd /Users/richie/carbon-web && cat playwright.config.ts e2e/*.spec.ts | head -120 && ls e2e"
       },
       {
-        "qid": "s67-testDir",
-        "question": "What is the exact value of `testDir`? Reply with the value only.",
-        "key": "testDir",
-        "value": "e2e",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 67,
-        "label": "cd /Users/richie/carbon-web && cat playwright.config.ts e2e/*.spec.ts | head -120 && ls e2e"
-      },
-      {
         "qid": "s70-options",
         "question": "What is the parameter list of `options`? Reply with the parameter list only.",
         "key": "options",
@@ -316,6 +362,16 @@
         "answer": "INSUFFICIENT_INFO",
         "source_id": 70,
         "label": "cd /Users/richie/carbos-saas && grep -rn \"8123\\|8082\\|java -jar\" --include=*.sh --include=*.md --include=*.yml . | head -20; ls /Users/richie/carbon-web/scripts; cat /Users/richie/carbon-web/scripts/* 2>/dev/null | head -40"
+      },
+      {
+        "qid": "s75-Expected",
+        "question": "What is the exact value of `Expected`? Reply with the value only.",
+        "key": "Expected",
+        "value": "visible",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 75,
+        "label": "cd /Users/richie/carbon-web && npx playwright test e2e/ledger-bdn.spec.ts --reporter=line 2>&1 | tail -70"
       },
       {
         "qid": "s80-updateCurrent",
@@ -328,78 +384,58 @@
         "label": "cd /Users/richie/carbon-web && grep -n \"localStorage\\|carbonsense\" src/pages/TemplateConfig.tsx | head -20 && grep -n \"PublishedTemplate\" -A 20 src/pages/TemplateConfig.tsx | head -40"
       },
       {
-        "qid": "s114-Expected",
+        "qid": "s95-Expected",
         "question": "What is the exact value of `Expected`? Reply with the value only.",
         "key": "Expected",
         "value": "visible",
         "recovery_hit": true,
         "answer": "INSUFFICIENT_INFO",
-        "source_id": 114,
-        "label": "cd /Users/richie/carbon-web && rm e2e/tmp-calc.spec.ts && python3 - <<'PY'\nfrom pathlib import Path\np=Path('e2e/calculation.spec.ts')\ns=p.read_text()\ns=s.replace(\"const drawer = page.getByRole('dialog').filter({ hasText: '核算详情' })\",\"const drawer = page.locator('.ant-drawer-content').filter({ hasText: '核算详情' })\")\ns=s.replace(\"const history = page.getByRole('dialog', { name: '核算历史版本' })\",\"const hist"
+        "source_id": 95,
+        "label": "cd /Users/richie/carbon-web && npx playwright test --reporter=line 2>&1 | tail -50"
       },
       {
-        "qid": "s129-downloadCsv",
-        "question": "What is the parameter list of `downloadCsv`? Reply with the parameter list only.",
-        "key": "downloadCsv",
-        "value": "name: string, head: string[], rows: (string | number",
+        "qid": "s110-Expected",
+        "question": "What is the exact value of `Expected`? Reply with the value only.",
+        "key": "Expected",
+        "value": "visible",
         "recovery_hit": true,
         "answer": "INSUFFICIENT_INFO",
-        "source_id": 129,
-        "label": "cd /Users/richie/carbon-web && cat package.json; echo ===; cat src/components/export.ts | head -60; grep -rn \"saveBlob\\|exportCsv\\|exportXlsx\" src/pages src/components | head -20"
+        "source_id": 110,
+        "label": "cat > /Users/richie/carbon-web/e2e/calculation.spec.ts <<'EOF'\nimport { expect, test } from '@playwright/test'\n\n/** 合规核算：执行 CII、查看结果与历史、EU ETS 不适用提示、参数版本与导出入口。 */\ntest('合规核算执行、结果、历史、参数与导出', async ({ page }) => {\n  await page.goto('/login')\n  await page.getByRole('button', { name: /登\\s*录/ }).click()\n  await expect(page.getByRole('button', { name: '新增船舶' })).toBeVisible()\n\n  await page.goto('/calcul"
       },
       {
-        "qid": "s173-fmt",
-        "question": "What is the parameter list of `fmt`? Reply with the parameter list only.",
-        "key": "fmt",
-        "value": "value: number | null | undefined, digits = 2",
+        "qid": "s122-COLLATE",
+        "question": "What is the exact value of `COLLATE`? Reply with the value only.",
+        "key": "COLLATE",
+        "value": "utf8mb4_unicode_ci",
         "recovery_hit": true,
         "answer": "INSUFFICIENT_INFO",
-        "source_id": 173,
-        "label": "cd /Users/richie/carbon-web && grep -n \"statusOptions\\|type CalcStatus\" src/pages/CalculationPage.tsx src/api/compliance.ts | head -10 && sed -n '40,70p' src/pages/CalculationPage.tsx"
+        "source_id": 122,
+        "label": "cd /Users/richie/carbos-saas && grep -n \"CREATE TABLE \\`sys_attachment\\`\" -A 25 db/saas_rbac_mt.sql | head -35"
       },
       {
-        "qid": "s205-width",
-        "question": "What is the exact value of `width`? Reply with the value only.",
-        "key": "width",
-        "value": "100%",
+        "qid": "s122-ENGINE",
+        "question": "What is the exact value of `ENGINE`? Reply with the value only.",
+        "key": "ENGINE",
+        "value": "InnoDB",
         "recovery_hit": true,
         "answer": "INSUFFICIENT_INFO",
-        "source_id": 205,
-        "label": "cd /Users/richie/carbon-web && sed -n 340,395p src/theme.css; echo ===; sed -n 4115,4130p src/theme.css; echo \"=== theme stat-value\"; sed -n 340,355p src/theme.css"
+        "source_id": 122,
+        "label": "cd /Users/richie/carbos-saas && grep -n \"CREATE TABLE \\`sys_attachment\\`\" -A 25 db/saas_rbac_mt.sql | head -35"
       },
       {
-        "qid": "s208-downloadReport",
-        "question": "What is the parameter list of `downloadReport`? Reply with the parameter list only.",
-        "key": "downloadReport",
-        "value": "row: DeliveryReport, format: 'html' | 'xlsx'",
+        "qid": "s124-Expected",
+        "question": "What is the exact value of `Expected`? Reply with the value only.",
+        "key": "Expected",
+        "value": "visible",
         "recovery_hit": true,
         "answer": "INSUFFICIENT_INFO",
-        "source_id": 208,
-        "label": "/Users/richie/carbon-web/src/pages/ReportsPage.tsx"
-      },
-      {
-        "qid": "s208-openSubmission",
-        "question": "What is the parameter list of `openSubmission`? Reply with the parameter list only.",
-        "key": "openSubmission",
-        "value": "row: DeliverySubmission",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 208,
-        "label": "/Users/richie/carbon-web/src/pages/ReportsPage.tsx"
-      },
-      {
-        "qid": "s209-parseSnapshot",
-        "question": "What is the parameter list of `parseSnapshot`? Reply with the parameter list only.",
-        "key": "parseSnapshot",
-        "value": "json: string | null | undefined",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 209,
-        "label": "/Users/richie/carbon-web/src/pages/ReportsPage.tsx"
+        "source_id": 124,
+        "label": "cd /Users/richie/carbon-web && npx playwright test e2e/reports.spec.ts --reporter=line 2>&1 | tail -80"
       }
     ],
     "recovery": []
   },
-  "elapsedS": 17.4,
+  "elapsedS": 33.9,
   "notes": "Trace replay: facts auto-extracted from real tokensave sources; same model (claude --bare, no tools) answers raw / compressed / compressed+ts_search. Deterministic regex grading. Gate fails if recovery accuracy drops below raw."
 }

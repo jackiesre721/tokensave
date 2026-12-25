@@ -119,6 +119,18 @@ def extract_facts(text: str) -> list[dict]:
                     "kind": kind, "key": key, "value": val, "line": num,
                     "priority": PRIORITY[kind],
                 })
+    if not facts:
+        # Log-style outputs: key=value pairs with unique key and value.
+        for m in re.finditer(r"\b([A-Za-z_][\w-]{2,})=([A-Za-z0-9_.:/-]{2,60})", text):
+            key, val = m.group(1), m.group(2)
+            if key in GENERIC_KEYS or key in seen or not value_ok(val, "key"):
+                continue
+            if len(re.findall(r"(?<![\w$])" + re.escape(key) + r"(?![\w$])", text)) != 1:
+                continue
+            if text.count(val) != 1:
+                continue
+            seen.add(key)
+            facts.append({"kind": "key", "key": key, "value": val, "line": None, "priority": 0})
     facts.sort(key=lambda f: (-f["priority"], -min(len(f["value"]), 40)))
     return facts
 
@@ -161,8 +173,28 @@ def load_sources(db_path: Path, project: str, min_bytes: int) -> list[dict]:
     return out
 
 
+def classify_text(text: str) -> str:
+    st = text.strip()
+    if st[:1] in "{[":
+        try:
+            json.loads(st)
+            return "json"
+        except Exception:
+            pass
+    lines = [l for l in text.split("\n") if l.strip()]
+    log_re = re.compile(
+        r"\b(?:INFO|WARN|ERROR|DEBUG|TRACE|level=|severity|timestamp)\b"
+        r"|^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}|^\[\d{2}:\d{2}:\d{2}\]"
+    )
+    if lines:
+        like = sum(1 for l in lines if log_re.search(l))
+        if like / len(lines) > 0.4:
+            return "log"
+    return "code"
+
+
 def load_opencode_sources(db_path: Path, trace_db: Path, min_bytes: int, max_bytes: int,
-                          since_ms: int | None = None) -> list[dict]:
+                          since_ms: int | None = None, text_class: str = "all") -> list[dict]:
     """Collect raw tool outputs from OpenCode's local DB for small-output tests.
 
     Sessions that tokensave already traced are skipped: their stored outputs may
@@ -199,6 +231,8 @@ def load_opencode_sources(db_path: Path, trace_db: Path, min_bytes: int, max_byt
                        if isinstance(c, dict) and c.get("type") == "text")
         nbytes = len(text.encode())
         if nbytes < min_bytes or nbytes > max_bytes:
+            continue
+        if text_class != "all" and classify_text(text) != text_class:
             continue
         h = hashlib.sha1(text.encode()).hexdigest()
         if h in seen:
@@ -347,6 +381,8 @@ def main():
     ap.add_argument("--min-bytes", type=int, default=2500)
     ap.add_argument("--max-bytes", type=int, default=10_000_000)
     ap.add_argument("--since-hours", type=float, default=0)
+    ap.add_argument("--text-class", choices=["all", "code", "log", "json"], default="all",
+                    help="filter OpenCode corpus by content class")
     ap.add_argument("--digest-pct", type=int, default=None, help="override hook digest budget percent")
     ap.add_argument("--post-bytes", type=int, default=None, help="override hook index threshold bytes")
     ap.add_argument("--min-budget", type=int, default=None, help="override hook minimum digest budget bytes")
@@ -365,7 +401,7 @@ def main():
     if args.corpus == "opencode":
         since = int((time.time() - args.since_hours * 3600) * 1000) if args.since_hours > 0 else None
         sources = load_opencode_sources(Path(args.opencode_db), Path(args.db),
-                                        args.min_bytes, args.max_bytes, since)
+                                        args.min_bytes, args.max_bytes, since, args.text_class)
     else:
         sources = load_sources(Path(args.db), args.project, args.min_bytes)
     picked_sources, questions = pick_questions(sources, args.questions)

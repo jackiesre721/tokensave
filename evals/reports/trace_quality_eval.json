@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evaluatedAt": "2026-12-25T04:12:19Z",
+  "evaluatedAt": "2026-12-25T04:24:27Z",
   "benchmark": "evals/trace_quality_eval.py",
   "project": "openidea",
   "model_requested": "haiku",
@@ -54,6 +54,13 @@
       "project": "openidea",
       "label": "cd /Users/richie/openidea && awk 'NR>=30 && NR<=110' src/ui/Tooltip.tsx; echo ----; awk 'NR>=145 && NR<=200' src/ui/Tooltip.tsx",
       "bytes": 5428,
+      "facts": 1
+    },
+    {
+      "id": 64,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && cat node_modules/.pnpm/@tanstack+react-virtual@*/node_modules/@tanstack/react-virtual/dist/esm/index.js",
+      "bytes": 5193,
       "facts": 1
     },
     {
@@ -155,24 +162,17 @@
       "facts": 1
     },
     {
+      "id": 115,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && find node_modules/.pnpm/@tanstack+react-virtual@3.14.21*/node_modules/@tanstack/react-virtual/dist/esm -name '*.js' -maxdepth 2 -print && cat node_modules/.pnpm/@tanstack+react-virtual@3.14.21*/node_modules/@tanstack/react-virtual/dist/esm/index.js | head -160",
+      "bytes": 5343,
+      "facts": 1
+    },
+    {
       "id": 129,
       "project": "openidea",
       "label": "cd /Users/richie/openidea && sed -n '160,208p' perf/scenarios.ts && grep -n \"streamConsoleOutput\\|SAMPLE_LINES\" -A80 src/features/run/store.ts | head -120",
       "bytes": 5627,
-      "facts": 1
-    },
-    {
-      "id": 133,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && git checkout -- src/features/run/ConsoleView.tsx && tokensave run --trace-id 35171ec3e181de0009e12276dfd8433b 'git status --short' && sed -n '1,200p' src/ui/Scrollbar.tsx",
-      "bytes": 8223,
-      "facts": 1
-    },
-    {
-      "id": 134,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && grep -n \"\" src/ui/Scrollbar.tsx | sed -n '1,260p'",
-      "bytes": 11295,
       "facts": 1
     }
   ],
@@ -181,33 +181,33 @@
       "questions": 30,
       "passed": 28,
       "accuracy_pct": 93.3,
-      "context_bytes_total": 214303,
-      "input_tokens_total": 62132,
-      "output_tokens_total": 2471,
-      "cost_usd": 0.358179
+      "context_bytes_total": 205325,
+      "input_tokens_total": 60019,
+      "output_tokens_total": 2444,
+      "cost_usd": 0.346939
     },
     "compressed": {
       "questions": 30,
-      "passed": 8,
-      "accuracy_pct": 26.7,
-      "context_bytes_total": 78842,
-      "input_tokens_total": 25695,
-      "output_tokens_total": 5519,
-      "cost_usd": 0.251762
+      "passed": 13,
+      "accuracy_pct": 43.3,
+      "context_bytes_total": 75417,
+      "input_tokens_total": 24882,
+      "output_tokens_total": 4643,
+      "cost_usd": 0.224357
     },
     "recovery": {
       "questions": 30,
       "passed": 28,
       "accuracy_pct": 93.3,
-      "context_bytes_total": 107072,
-      "input_tokens_total": 33878,
-      "output_tokens_total": 2480,
-      "cost_usd": 0.215406
+      "context_bytes_total": 102945,
+      "input_tokens_total": 32910,
+      "output_tokens_total": 2114,
+      "cost_usd": 0.201776
     }
   },
   "keptPct": {
-    "compressed": 36.8,
-    "recovery": 50.0
+    "compressed": 36.7,
+    "recovery": 50.1
   },
   "recoveryHitsPct": 100.0,
   "rawMinusRecoveryPp": 0.0,
@@ -251,16 +251,6 @@
         "label": "cd /Users/richie/openidea && sed -n '1,240p' perf/scenarios.ts"
       },
       {
-        "qid": "s50-hideNativeHorizontalScrollbar",
-        "question": "What is the exact value assigned to `hideNativeHorizontalScrollbar`? Reply with the value only.",
-        "key": "hideNativeHorizontalScrollbar",
-        "value": "styles.hideNativeHorizontal",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 50,
-        "label": "cd /Users/richie/openidea && sed -n '1,260p' src/ui/Scrollbar.tsx"
-      },
-      {
         "qid": "s52-scrollNow",
         "question": "What is the parameter list of `scrollNow`? Reply with the parameter list only.",
         "key": "scrollNow",
@@ -291,16 +281,6 @@
         "label": "cd /Users/richie/openidea && awk 'NR>=30 && NR<=110' src/ui/Tooltip.tsx; echo ----; awk 'NR>=145 && NR<=200' src/ui/Tooltip.tsx"
       },
       {
-        "qid": "s73-WHEEL_GESTURE_MS",
-        "question": "What is the exact value assigned to `WHEEL_GESTURE_MS`? Reply with the value only.",
-        "key": "WHEEL_GESTURE_MS",
-        "value": "150",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 73,
-        "label": "cd /Users/richie/openidea && awk 'NR>=35 && NR<=95 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; awk 'NR>=1315 && NR<=1360 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx"
-      },
-      {
         "qid": "s78-foldLineText",
         "question": "What is the parameter list of `foldLineText`? Reply with the parameter list only.",
         "key": "foldLineText",
@@ -326,7 +306,7 @@
         "key": "startSampleOutput",
         "value": "lines: number, perFrame: number",
         "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
+        "answer": "INSUFFICIENT_INFO\n\nThe context shows fragments from within (and around) a sample-output streaming function—including usages of `sessionId` and `mode` on line 2702—but the actual function signature declaring `startSampleOutput` and its parameter list is not present in the provided digest. Inferring p",
         "source_id": 84,
         "label": "cd /Users/richie/openidea && awk 'NR>=2660 && NR<=2755 {printf \"%d: %s\\n\", NR, $0}' src/features/run/store.ts"
       },
@@ -411,16 +391,6 @@
         "label": "cd /Users/richie/openidea && awk 'NR>=84 && NR<=125 {printf \"%d: %s\\n\", NR, $0}' src/ui/Scrollbar.tsx && echo ---- && awk 'NR>=225 && NR<=285 {printf \"%d: %s\\n\", NR, $0}' src/ui/Scrollbar.tsx"
       },
       {
-        "qid": "s106-combinedDiffScroll",
-        "question": "What is the parameter list of `combinedDiffScroll`? Reply with the parameter list only.",
-        "key": "combinedDiffScroll",
-        "value": "h: Harness, mode: \"wheel\" | \"stress\"",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 106,
-        "label": "cd /Users/richie/openidea && grep -n \"const projectTree\" -A110 perf/scenarios.ts | head -130"
-      },
-      {
         "qid": "s108-expandAndScrollProjectTree",
         "question": "What is the parameter list of `expandAndScrollProjectTree`? Reply with the parameter list only.",
         "key": "expandAndScrollProjectTree",
@@ -439,26 +409,6 @@
         "answer": "INSUFFICIENT_INFO",
         "source_id": 129,
         "label": "cd /Users/richie/openidea && sed -n '160,208p' perf/scenarios.ts && grep -n \"streamConsoleOutput\\|SAMPLE_LINES\" -A80 src/features/run/store.ts | head -120"
-      },
-      {
-        "qid": "s133-hideNativeHorizontalScrollbar",
-        "question": "What is the exact value assigned to `hideNativeHorizontalScrollbar`? Reply with the value only.",
-        "key": "hideNativeHorizontalScrollbar",
-        "value": "styles.hideNativeHorizontal",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 133,
-        "label": "cd /Users/richie/openidea && git checkout -- src/features/run/ConsoleView.tsx && tokensave run --trace-id 35171ec3e181de0009e12276dfd8433b 'git status --short' && sed -n '1,200p' src/ui/Scrollbar.tsx"
-      },
-      {
-        "qid": "s134-hideNativeHorizontalScrollbar",
-        "question": "What is the exact value assigned to `hideNativeHorizontalScrollbar`? Reply with the value only.",
-        "key": "hideNativeHorizontalScrollbar",
-        "value": "styles.hideNativeHorizontal",
-        "recovery_hit": true,
-        "answer": "INSUFFICIENT_INFO",
-        "source_id": 134,
-        "label": "cd /Users/richie/openidea && grep -n \"\" src/ui/Scrollbar.tsx | sed -n '1,260p'"
       }
     ],
     "recovery": [
@@ -484,6 +434,6 @@
       }
     ]
   },
-  "elapsedS": 1.6,
+  "elapsedS": 2.2,
   "notes": "Trace replay: facts auto-extracted from real tokensave sources; same model (claude --bare, no tools) answers raw / compressed / compressed+ts_search. Deterministic regex grading. Gate fails if recovery accuracy drops below raw."
 }
