@@ -71,8 +71,14 @@
   .rate-box b{display:inline-flex;align-items:center;padding:6px 13px;border-radius:10px;background:var(--surface);border:1px solid var(--border);color:var(--text);font:650 19px var(--mono);font-variant-numeric:tabular-nums}
   .bar{margin-top:22px;height:8px;border-radius:99px;background:var(--surface);overflow:hidden}
   .bar>i{display:block;height:100%;width:0;border-radius:99px;background:var(--blue);transition:width .7s cubic-bezier(.22,1,.36,1)}
-  .total-line{margin-top:14px;color:var(--muted);font-size:12.5px}
-  .total-line b{color:var(--text-2);font-family:var(--mono);font-weight:500}
+  .active-wrap{margin-top:16px}
+  .active-bar{height:8px;border-radius:99px;background:#e9e9ee;overflow:hidden}
+  .active-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#007aff,#4da3ff);transition:width .7s cubic-bezier(.22,1,.36,1)}
+  .active-legend{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .active-legend b{color:var(--text);font-family:var(--mono);font-weight:600}
+  .active-legend em{font-style:normal;color:var(--blue);font-family:var(--mono);font-weight:600;margin-left:4px}
+  .active-meta{display:flex;gap:14px;margin-top:6px;color:var(--dim);font-size:11.5px;flex-wrap:wrap}
+  .active-meta b{color:var(--muted);font-family:var(--mono);font-weight:500}
   .save-note{margin-top:14px;color:var(--dim);font-size:11.5px;font-family:var(--mono)}
   .save-note b{color:var(--muted);font-weight:500}
   .channels{margin-top:20px;display:flex;flex-direction:column;gap:10px}
@@ -175,7 +181,17 @@
             <div class="big" id="saved">—</div>
             <div class="rate-box"><small>单次压缩率</small><b id="saved-rate">—</b></div>
           </div>
-          <div class="total-line" id="total-line" hidden></div>
+          <div class="active-wrap" id="active-wrap" hidden>
+            <div class="active-bar"><i id="active-fill"></i></div>
+            <div class="active-legend">
+              <span>节省 <b id="active-saved">—</b><em id="active-pct">—</em></span>
+              <span>开启后总 Token <b id="active-total">—</b></span>
+            </div>
+            <div class="active-meta">
+              <span id="active-since"></span>
+              <span>会话总 Token <b id="active-session-total">—</b></span>
+            </div>
+          </div>
         </div>
         <div class="channels" id="channels"></div>
         <div class="save-note" id="save-note" hidden></div>
@@ -250,31 +266,49 @@
     $('saved').innerHTML = `${headlineText}<small>tokens</small>`;
     const rate = Math.max(0, Math.min(100, Number(s.savingRatePct || 0)));
     $('saved-rate').textContent = `${rate.toFixed(1)}%`;
-    const totalEl = $('total-line');
-    if (totalEl) {
+    const activeWrap = $('active-wrap');
+    if (activeWrap) {
       const totalTok = Number(s.totalTokens || 0);
-      if (totalTok > 0) {
-        totalEl.hidden = false;
-        const activeTok = Number(s.activeContextTokens || 0);
+      const activeTok = Number(s.activeContextTokens || 0);
+      if (cumAvail && activeTok > 0) {
+        activeWrap.hidden = false;
+        const pct = Math.max(0, Math.min(100, Number(s.cumulativeSavedPct || 0)));
+        $('active-fill').style.width = `${pct}%`;
+        $('active-saved').textContent = fmt(s.estimatedCumulativeSavedTokens);
+        $('active-pct').textContent = `${pct.toFixed(1)}%`;
+        $('active-total').textContent = fmt(activeTok);
         let sinceTxt = '';
         if (s.activeSince) {
           const d = new Date(s.activeSince);
           if (!isNaN(d.getTime())) {
             const p2 = n => String(n).padStart(2, '0');
-            sinceTxt = ` · 开启于 <b>${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}</b>`;
+            sinceTxt = `开启 ${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
           }
         }
-        totalEl.innerHTML = `会话总 Token <b>${fmt(totalTok)}</b>` + sinceTxt +
-          (cumAvail && activeTok > 0 ? ` · 开启后 Token <b>${fmt(activeTok)}</b> · 节省占 <b>${Number(s.cumulativeSavedPct || 0).toFixed(1)}%</b>` : '');
+        $('active-since').textContent = sinceTxt;
+        $('active-since').hidden = !sinceTxt;
+        const sessEl = $('active-session-total');
+        if (sessEl) {
+          sessEl.textContent = fmt(totalTok);
+          sessEl.parentElement.hidden = totalTok <= 0;
+        }
+      } else if (totalTok > 0) {
+        activeWrap.hidden = false;
+        $('active-fill').style.width = '0%';
+        $('active-saved').textContent = fmt(s.savedTokens);
+        $('active-pct').textContent = '';
+        $('active-total').textContent = '—';
+        $('active-since').hidden = true;
+        $('active-session-total').textContent = fmt(totalTok);
       } else {
-        totalEl.hidden = true;
+        activeWrap.hidden = true;
       }
     }
     const noteEl = $('save-note');
     if (noteEl) {
       if (cumAvail) {
         noteEl.hidden = false;
-        noteEl.innerHTML = `单次输出节省 <b>${fmt(s.savedTokens)}</b> tok · 平均重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>`;
+        noteEl.innerHTML = `单次节省 <b>${fmt(s.savedTokens)}</b> tok · 重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>`;
       } else {
         noteEl.hidden = true;
       }
