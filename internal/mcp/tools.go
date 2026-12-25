@@ -392,23 +392,26 @@ func toolExecute(st *store.Store, env Env, args map[string]any) (string, bool) {
 	if !ok {
 		kind = "toolerr"
 	}
-	_, _ = st.AddEvent(store.Event{
-		Project: env.project(), Session: env.session(), Agent: env.agent(),
-		Kind: kind, Tool: "ts_execute", Key: lang, OK: ok, ExitCode: res.ExitCode,
-		Body:     clipStr(code, 1500) + "\n--- output ---\n" + clipStr(out, 1500),
-		RawBytes: res.RawBytes, ReturnedBytes: len(out), Bytes: res.RawBytes,
-	})
 	header := fmt.Sprintf("exit %d · %d bytes · %d ms (%s)", res.ExitCode, res.RawBytes, res.DurationMs, lang)
+	finish := func(resp string, isErr bool) (string, bool) {
+		_, _ = st.AddEvent(store.Event{
+			Project: env.project(), Session: env.session(), Agent: env.agent(),
+			Kind: kind, Tool: "ts_execute", Key: lang, OK: ok, ExitCode: res.ExitCode,
+			Body:     clipStr(code, 1500) + "\n--- output ---\n" + clipStr(out, 1500),
+			RawBytes: res.RawBytes, ReturnedBytes: len(resp), Bytes: res.RawBytes,
+		})
+		return resp, isErr
+	}
 	if strings.TrimSpace(out) == "" {
-		return header + " · no output\n(note: stdout and stderr are merged; a failing command with no output usually means the interpreter could not run or wrote nothing)", false
+		return finish(header+" · no output\n(note: stdout and stderr are merged; a failing command with no output usually means the interpreter could not run or wrote nothing)", false)
 	}
 	// Small output without intent: return directly.
 	if len(out) <= 6000 && intent == "" {
-		return header + "\n" + out, false
+		return finish(header+"\n"+out, false)
 	}
 	src, ierr := index.IndexText(st, env.project(), env.session(), env.agent(), "exec", "execute "+lang+": "+firstLine(code), out)
 	if ierr != nil {
-		return header + "\n" + clipStr(out, 8000), false
+		return finish(header+"\n"+clipStr(out, 8000), false)
 	}
 	ctxText := intent + " " + firstLine(code)
 	chunks, _ := index.SourceChunks(st, src.SourceID)
@@ -419,7 +422,7 @@ func toolExecute(st *store.Store, env Env, args map[string]any) (string, bool) {
 		fmt.Fprintf(&b, "--- chunk %d/%d ---\n%s\n", c.Ord, src.Chunks, c.Text)
 	}
 	fmt.Fprintf(&b, "more: ts_search({queries:[%q], source:%q})", clipStr(strings.TrimSpace(intent+" "+firstLine(code)), 300), srcID(src.SourceID))
-	return b.String(), false
+	return finish(b.String(), false)
 }
 
 func toolBatch(st *store.Store, env Env, args map[string]any) (string, bool) {
@@ -949,7 +952,19 @@ func toolExplore(st *store.Store, env Env, args map[string]any) (string, bool) {
 	if res.Truncated {
 		fmt.Fprintf(&b, "\n[budget reached: %d more candidate files not shown — narrow the query or call ts_search_symbols / ts_node]\n", res.CandidateFiles-len(res.Files))
 	}
-	return b.String(), false
+	resp := b.String()
+	rawBaseline := 0
+	for _, f := range res.Files {
+		if fi, err := os.Stat(filepath.Join(env.root(), f.Path)); err == nil {
+			rawBaseline += int(fi.Size())
+		}
+	}
+	_, _ = st.AddEvent(store.Event{
+		Project: env.project(), Session: env.session(), Agent: env.agent(),
+		Kind: "explore", Tool: "ts_explore", Key: clipStr(q, 200), OK: true,
+		RawBytes: rawBaseline, ReturnedBytes: len(resp), Bytes: rawBaseline,
+	})
+	return resp, false
 }
 
 func kindLabel(n graph.Node) string {

@@ -286,10 +286,55 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 			"savedTokens": hookTok, "ratePct": channelRate(h.RawBytes, h.SavedBytes),
 		},
 	}
+	eventStage := func(stage, label, where string, whereArgs ...any) map[string]any {
+		q := `SELECT COUNT(*), COALESCE(SUM(raw_bytes),0), COALESCE(SUM(returned_bytes),0),
+			COALESCE(SUM(CASE WHEN raw_bytes > COALESCE(returned_bytes,0)
+				THEN raw_bytes - COALESCE(returned_bytes,0) ELSE 0 END),0)
+			FROM events WHERE ` + where
+		args := append([]any{}, whereArgs...)
+		if project != "" {
+			q += ` AND project=?`
+			args = append(args, project)
+		}
+		var n, raw, out, saved int
+		_ = s.ST.DB.QueryRow(q, args...).Scan(&n, &raw, &out, &saved)
+		return map[string]any{
+			"stage": stage, "label": label, "events": n,
+			"rawBytes": raw, "outputBytes": out, "savedBytes": saved,
+			"savedTokens": saved / 4, "ratePct": channelRate(raw, saved),
+		}
+	}
+	breakdown = append(breakdown,
+		eventStage("read-deny", "大文件读取拦截", `kind='decision' AND key='deny-read'`),
+		eventStage("webfetch-deny", "WebFetch 拦截", `kind='decision' AND key='deny-webfetch'`),
+		eventStage("ts-execute", "沙箱执行输出裁剪", `tool='ts_execute' AND kind IN ('cmd','toolerr')`),
+		eventStage("ts-explore", "代码探索 ts_explore", `kind='explore' AND tool='ts_explore'`),
+	)
+	// Totals include every tracked stage.
+	totalSavedBytes, totalRawBytes := 0, 0
+	for _, b := range breakdown {
+		totalSavedBytes += attrInt(b, "savedBytes")
+		totalRawBytes += attrInt(b, "rawBytes")
+	}
+	if totalRawBytes > 0 {
+		rate = float64(totalSavedBytes) * 100 / float64(totalRawBytes)
+		if rate < 0 {
+			rate = 0
+		}
+		if rate > 100 {
+			rate = 100
+		}
+	}
+	savedBytes = totalSavedBytes
+	rawBytesProcessed = totalRawBytes
+	totalSavedTokens := (g.SavedTok) + h.SavedBytes/4
+	for _, b := range breakdown[2:] {
+		totalSavedTokens += attrInt(b, "savedTokens")
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"project":           label,
 		"generatedAt":       time.Now().UTC().Format(time.RFC3339),
-		"savedTokens":       filterTok + hookTok,
+		"savedTokens":       totalSavedTokens,
 		"savedBytes":        savedBytes,
 		"savingRatePct":     round1(rate),
 		"filterSavedTokens": filterTok,
