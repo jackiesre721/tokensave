@@ -40,7 +40,7 @@
       <div class="sub" id="saved-sub">—</div>
     </div>
     <div class="card">
-      <div class="label">输出质量（文本信息保留）</div>
+      <div class="label">大模型回答质量（压缩后 vs 原始）</div>
       <div class="value cyan" id="quality">—</div>
       <div class="sub" id="quality-sub">—</div>
     </div>
@@ -63,13 +63,17 @@
       $('saved').innerHTML = `${fmt(s.savedTokens)}<small>tokens</small>`;
       $('saved-sub').innerHTML = `过滤命令 <b>${fmt(s.filteredCommands)}</b> 条 · Hook 索引 <b>${fmt(s.hookIndexEvents)}</b> 次 · 处理原始输出 <b>${fmt(s.rawBytesProcessed)}</b> B`;
       const q = $('quality');
-      if (s.qualityEvaluatedTraces > 0) {
-        q.innerHTML = `${s.qualityScore}<small>%</small>`;
-        q.className = 'value ' + (s.qualityScore >= 85 && !s.qualityCriticalLost ? 'cyan' : s.qualityScore >= 60 ? 'amber' : 'red');
-        $('quality-sub').innerHTML = `平均文本信息保留率 · 关键行丢失 <b>${fmt(s.qualityCriticalLost)}</b> · 已评估 <b>${fmt(s.qualityEvaluatedTraces)}</b> 条 trace`;
+      const aq = s.answerQuality;
+      if (aq && typeof aq.compressedAccuracyPct === 'number') {
+        const delta = Number(aq.deltaPp || 0);
+        q.innerHTML = `${aq.compressedAccuracyPct}<small>%</small>`;
+        q.className = 'value ' + (delta >= 0 && aq.compressedAccuracyPct >= 95 ? 'cyan' : delta >= -5 ? 'amber' : 'red');
+        const model = Array.isArray(aq.model) ? aq.model.join(', ') : (aq.model || '');
+        const sign = delta > 0 ? '+' : '';
+        $('quality-sub').innerHTML = `原始 <b>${aq.rawAccuracyPct}%</b> → 压缩后 <b>${aq.compressedAccuracyPct}%</b> · 变化 <b>${sign}${delta}pp</b> · ${fmt(aq.questions)} 题 · ${model}`;
       } else {
         q.textContent = '—'; q.className = 'value cyan';
-        $('quality-sub').textContent = '暂无输出质量 trace 数据';
+        $('quality-sub').textContent = '尚未运行回答质量评测：python3 evals/quality_eval.py --fresh';
       }
       $('stamp').textContent = 'updated ' + new Date(s.generatedAt).toLocaleTimeString();
     } catch (e) {

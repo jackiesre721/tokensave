@@ -1,6 +1,6 @@
 {
   "meta": {
-    "timestamp_utc": "2026-12-25T00:49:54Z",
+    "timestamp_utc": "2026-12-25T01:41:39Z",
     "model_requested": "haiku",
     "models_seen": [
       "zhipu/glm-5.3[1m]"
@@ -8,7 +8,7 @@
     "work_dir": "/tmp/tokensave-quality-eval",
     "binary": "bin/tokensave",
     "workers": 6,
-    "elapsed_s": 48.5,
+    "elapsed_s": 47.6,
     "grading": "regex evidence match + INSUFFICIENT_INFO instruction (no LLM judge)",
     "notes": "Actual input tokens include prompt overhead/instruction. Cost from CLI total_cost_usd. Everything ran in isolated temp data dir."
   },
@@ -16,20 +16,20 @@
     "filter": {
       "description": "Shell output filter (runner) + tokensave recall recovery",
       "raw_bytes": {
-        "gotest": 1733,
-        "grep": 21498
+        "gotest": 2310,
+        "grep": 26901
       },
       "filtered_bytes": {
-        "gotest": 886,
-        "grep": 7870
+        "gotest": 1134,
+        "grep": 8112
       },
       "recall_hashes": {
-        "gotest": "eda1cde5e7ee",
-        "grep": "2529ebf10b28"
+        "gotest": "5248f4000808",
+        "grep": "9996d08ebd2f"
       },
       "filtered_contexts": {
-        "gotest": "ok: 10 packages passed, 3 no test files\nok tokensave/internal/acp: TestRefsAndRender\nok tokensave/internal/filter: TestBuiltinsApply\nok tokensave/internal/graph: TestSyncParseAndQuery, TestExplore\nok tokensave/internal/hooks: TestOpenCodeBeforeAfter, TestAdapters\nok tokensave/internal/index: TestChunkText, TestIndexSearchAndPick\nok tokensave/internal/install: TestInstallIdempotentPreservesSettings, TestInstallOpenCodeV2\nok tokensave/internal/mcp: TestCallToolBasics, TestServeProtocol\nok tokensave/internal/runner: TestFilterLookup, TestRunTruncateAndRecall, TestRunFilterNeverWorse\nok tokensave/internal/sandbox: TestRun\nok tokensave/internal/shell: TestRewrite, TestSplitChain\n? tokensave [no test files]\n? tokensave/internal/app [no test files]\n? tokensave/internal/store [no test files]\n[tokensave recall eda1cde5e7ee — full 1733-byte output: `tokensave recall eda1cde5e7ee`]\n",
-        "grep": "internal/install/install_test.go (4 matches)\n  11: func readJSON\n  24: func TestInstallIdempotentPreservesSettings\n  137: func mustJSON\n  142: func TestInstallOpenCodeV2\ninternal/install/install.go (8 matches)\n  20: func (p *Plan) add\n  168: func Install\n  199: func backupAndWrite\n  212: func installOpenCode\n  289: func installClaude\n  397: func jsonString\n  402: func toAnySlice\n  409: func sameStrings\ninternal/app/app.go (6 matches)\n  13: func DataDir\n  24: func DBPath\n  29: func ProjectRoot\n  51: func ProjectKey\n  57: func Home\n  63: func AgentName\ninternal/shell/shell_test.go (2 matches)\n  5: func TestRewrite\n  32: func TestSplitChain\ninternal/shell/shell.go (9 matches)\n  14: func SplitChain\n  61: func SplitFirstWord\n  72: func hasPipesOrRedirects\n  108: func QuoteSingle\n  115: func prefixSplit\n  149: func isIdent\n  165: func Rewrite\n  211: func stripPrefixOnly\n  216: func rewriteSingle\ninternal/runner/runner.go (3 matches)\n  46: func Shell\n  51: func ExecRaw\n  73: func Run\ninternal/runner/runner_test.go (4 matches)\n  11: func testStore\n  22: func TestFilterLookup\n  31: func TestRunTruncateAndRecall\n  56: func TestRunFilterNeverWorse\ninternal/graph/query.go (17 matches)\n  49: func SymbolTokens\n  77: func scanNodes\n  96: func SearchSymbols\n  218: func kindArgs\n  225: func BuildFTSQuery\n  235: func resolveSymbolIds\n  251: func getNodeByID\n  264: func Callers\n  322: func queryIdsAsAny\n  331: func Callees\n  381: func findNodeByName\n  394: func Impact\n  466: func GetNode\n  485: func countEdges\n  495: func readLines\n  527: func Files\n  560: func GetStatus\ninternal/graph/sync.go (7 matches)\n  44: func ParseFile\n  57: func Sync\n  194: func removeFile\n  218: func replaceFile\n  278: func splitCamel\n  298: func EnsureIndexed\n  309: func ResolveRoot\ninternal/graph/explore.go (3 matches)\n  57: func Explore\n  448: func fenceLang\n  462: func appendSeed\ninternal/graph/graph_test.go (8 matches)\n  12: func testStore\n  23: func writeFile\n  44: func (g *Greeter) Greet\n  50: func (g *Greeter) assemble\n  54: func Run\n  101: func TestSyncParseAndQuery\n  132: writeFile(t, root, \"demo.go\", sampleGo+\"\\nfunc Extra() { Run() }\\n\")\n  226: func TestExplore\ninternal/graph/model.go (4 matches)\n  72: func NodeID\n  79: func LanguageForPath\n  94: func buildFileNode\n  125: func splitLinesKeep\ninternal/graph/go_parser.go (3 matches)\n  21: func ParseGo\n  220: func calleeName\n  238: func recvTypeName\ninternal/graph/heur.go (13 matches)\n  31: func cleanJSLines\n  94: func blockEnd\n  112: func depthAtStart\n  124: func ParseTSJS\n  316: func collectCalls\n  360: func itoa\n  382: func cleanSig\n  386: func trunc\n  394: func sigHeader\n  404: func isJSExported\n  409: func jsDocAbove\n  468: func pyIndent\n  483: func ParsePython\ninternal/mcp/server.go (5 matches)\n  59: func (s *Server) write\n  69: func (s *Server) result\n  73: func (s *Server) fail\n  78: func (s *Server) Serve\n  118: func (s *Server) handle\ninternal/mcp/tools.go (40 matches)\n  27: func schemaObj\n  35: func prop\n  190: func argStr\n  202: func argInt\n  217: func argBool\n  227: func argStrings\n  255: func (e Env) project\n  265: func (e Env) session\n  272: func (e Env) agent\n  279: func (e Env) root\n  288: func CallTool\n  332: func firstLine\n  343: func clipStr\n  350: func srcID\n  352: func toolExecute\n  425: func toolBatch\n  477: func stripHTML\n  492: func toolIndex\n  617: func isBinary\n  630: func toolSearch\n  705: func labelStr\n  707: func limitList\n  716: func toolResume\n  800: func resumeLine\n  832: func toolStats\n  853: func toolPurge\n  927: func toolExplore\n  955: func kindLabel\n  962: func toolSearchSymbols\n  993: func toolCallers\n  1012: func toolCallees\n  1035: func toolImpact\n  1054: func toolNode\n  1087: func fenceLangFor\n  1099: func toolFiles\n  1117: func toolStatus\n  1139: func acpSession\n  1146: func toolACPStatus\n  1168: func toolCompress\n  1210: func toolDecompress\ninternal/mcp/server_test.go (4 matches)\n  12: func testServer\n  25: func callTool\n  30: func TestCallToolBasics\n  92: func TestServeProtocol\ninternal/sandbox/sandbox_test.go (2 matches)\n  10: func TestRun\n  24: r, _ = Run(ctx, \"go\", \"package main\\nimport \\\"fmt\\\"\\nfunc main(){ fmt.Println(\\\"go works\\\") }\\n\", t.TempDir(), 60*time.Second)\ninternal/sandbox/sandbox.go (3 matches)\n  31: func Run\n  122: func DetectLanguage\n  137: case strings.HasPrefix(c, \"package main\"), strings.Contains(c, \"func main(\"):\ninternal/hooks/hooks.go (12 matches)\n  42: func str\n  53: func intVal\n  72: func HandleBefore\n  135: func HandleAfter\n  197: func SystemPrompt\n  207: func recordEvent\n  217: func agentOf\n  224: func isReadTool\n  232: func copyMap\n  240: func short\n  247: func itoa\n  249: func langFor\ninternal/hooks/hooks_test.go (3 matches)\n  13: func testStore\n  24: func TestOpenCodeBeforeAfter\n  85: func TestAdapters\ninternal/hooks/adapters.go (7 matches)\n  15: func extractText\n  46: func absRoot\n  58: func ProjectName\n  60: func projectName\n  81: func OpenCodeHook\n  125: func ClaudeHook\n  202: func DebugString\ninternal/index/index.go (17 matches)\n  35: func ChunkText\n  125: func IndexText\n  152: func Tokenize\n  170: func BuildFTSQuery\n  222: func Search\n  309: func queryPorter\n  332: func queryTrigram\n  365: func queryLike\n  393: func queryChunkRows\n  412: func toInt64\n  431: func snippet\n  468: func clip\n  482: func PickByIntent\n  549: func MarshalHits\n  555: func CountChunks\n  563: func LookupSource\n  572: func SourceChunks\ninternal/index/digest.go (5 matches)\n  31: func HasIntentMatch\n  56: func digestSkeleton\n  63: func digestLineScore\n  90: func digestClip\n  112: func DigestChunks\ninternal/index/index_test.go (3 matches)\n  10: func testStore\n  21: func TestChunkText\n  41: func TestIndexSearchAndPick\ninternal/filter/builtin_test.go (1 matches)\n  9: func TestBuiltinsApply\ninternal/filter/filter.go (10 matches)\n  98: func load\n  137: func compile\n  199: func (c *compiledTOML) apply\n  283: func Lookup\n  313: func ByName\n  336: func NormalizeCommand\n  358: func isEnvAssign\n  378: func StripANSI\n  380: func truncateRunes\n  389: func Names\ninternal/filter/builtin.go (23 matches)\n  9: func rx\n  11: func splitLines\n  20: func capLines\n  37: func stripEnvPrefix\n  48: func buildBuiltins\n  87: func gitStatus\n  155: func gitDiff\n  199: func gitLog\n  236: func gitShow\n  282: func goTest\n  387: func goBuild\n  421: func compactGrepLine\n  423: if strings.HasPrefix(t, \"func \") {\n  440: return \"func \" + recv + rest[:end]\n  449: func grepFilter\n  530: func lsFilter\n  562: func cargoFilter\n  595: func pytestFilter\n  611: func jsTestFilter\n  630: func tscFilter\n  651: func lintFilter\n  671: func dockerFilter\n  692: func curlFilter\ninternal/acp/acp_test.go (2 matches)\n  11: func testStore\n  22: func TestRefsAndRender\ninternal/acp/acp.go (19 matches)\n  34: func DefaultConfig\n  77: func IndexToRef\n  80: func RefToIndex\n  94: func (s *State) AssignRefs\n  116: func EstimateTokens\n  135: func (s *State) ProtectedRefs\n  194: func (s *State) ApplyCompression\n  280: func refSpansOverlap\n  290: func (s *State) AdvanceSurvival\n  309: func (s *State) DeactivateBlock\n  328: func (s *State) Render\n  369: func (s *State) Search\n  408: func (s *State) Status\n  419: func (s *State) Save\n  431: func Load\n  453: func (s *State) config\n  474: func (s *State) recomputeTotals\n  484: func (s *State) touch\n  486: func tokenize\ninternal/store/store.go (15 matches)\n  125: func Open\n  146: func (s *Store) Close\n  164: func (s *Store) AddHistory\n  188: func (s *Store) Gain\n  207: func (s *Store) PutRecall\n  225: func (s *Store) GetRecall\n  241: func (s *Store) RecallCount\n  268: func (s *Store) AddEvent\n  283: func (s *Store) RecentEvents\n  313: func (s *Store) EventBody\n  322: func boolInt\n  331: func (s *Store) SaveACP\n  339: func (s *Store) LoadACP\n  350: func (s *Store) Mu\n  353: func EnsureDir\n[tokensave recall 2529ebf10b28 — full 21498-byte output: `tokensave recall 2529ebf10b28`]\n"
+        "gotest": "ok: 12 packages passed, 4 no test files\nok tokensave/internal/acp: TestRefsAndRender\nok tokensave/internal/dashboard: TestDashboardAPI, TestDashboardTraces\nok tokensave/internal/filter: TestBuiltinsApply\nok tokensave/internal/graph: TestSyncParseAndQuery, TestExplore\nok tokensave/internal/hooks: TestOpenCodeBeforeAfter, TestAdapters\nok tokensave/internal/index: TestDigestChunksKeepsFactsAndShrinks, TestHasIntentMatch, TestDigestChunksSingleChunkClips, TestChunkText, TestIndexSearchAndPick\nok tokensave/internal/install: TestInstallIdempotentPreservesSettings, TestInstallOpenCodeV2\nok tokensave/internal/mcp: TestCallToolBasics, TestServeProtocol\nok tokensave/internal/quality: TestCheck\nok tokensave/internal/runner: TestFilterLookup, TestRunTruncateAndRecall, TestRunFilterNeverWorse\nok tokensave/internal/sandbox: TestRun\nok tokensave/internal/shell: TestRewrite, TestSplitChain\n? tokensave [no test files]\n? tokensave/internal/app [no test files]\n? tokensave/internal/store [no test files]\n? tokensave/internal/traces [no test files]\n[tokensave recall 5248f4000808 — full 2310-byte output: `tokensave recall 5248f4000808`]\n",
+        "grep": "internal/traces/otlp.go (4 matches)\n  13: func otlpAttr\n  37: func itoa\n  61: func ExportOTLP\n  123: func sortedKeys\ninternal/traces/traces.go (6 matches)\n  43: func DeriveTraceID\n  53: func NewID\n  65: func NewSpanID\n  69: func Record\n  110: func OTLPEnabled\n  118: func OTLPEndpoint\ninternal/install/install_test.go (4 matches)\n  11: func readJSON\n  24: func TestInstallIdempotentPreservesSettings\n  137: func mustJSON\n  142: func TestInstallOpenCodeV2\ninternal/install/install.go (8 matches)\n  20: func (p *Plan) add\n  189: func Install\n  220: func backupAndWrite\n  233: func installOpenCode\n  310: func installClaude\n  418: func jsonString\n  423: func toAnySlice\n  430: func sameStrings\ninternal/app/config.go (3 matches)\n  17: func ConfigPath\n  19: func LoadConfig\n  27: func SaveConfig\ninternal/app/app.go (6 matches)\n  13: func DataDir\n  24: func DBPath\n  29: func ProjectRoot\n  51: func ProjectKey\n  57: func Home\n  63: func AgentName\ninternal/quality/quality_test.go (1 matches)\n  8: func TestCheck\ninternal/quality/quality.go (5 matches)\n  43: func normLine\n  47: func sampleEvenly\n  60: func Check\n  111: if strings.Contains(low, \"func \") || strings.Contains(low, \"def \") || strings.Contains(low, \"class \") || strings.Contains(low, \"type \") {\n  163: func (r Report) Attrs\ninternal/shell/shell_test.go (2 matches)\n  5: func TestRewrite\n  32: func TestSplitChain\ninternal/shell/shell.go (9 matches)\n  14: func SplitChain\n  61: func SplitFirstWord\n  72: func hasPipesOrRedirects\n  108: func QuoteSingle\n  115: func prefixSplit\n  149: func isIdent\n  165: func Rewrite\n  211: func stripPrefixOnly\n  216: func rewriteSingle\ninternal/runner/runner.go (3 matches)\n  49: func Shell\n  54: func ExecRaw\n  76: func Run\ninternal/runner/runner_test.go (4 matches)\n  11: func testStore\n  22: func TestFilterLookup\n  31: func TestRunTruncateAndRecall\n  56: func TestRunFilterNeverWorse\ninternal/graph/query.go (17 matches)\n  49: func SymbolTokens\n  77: func scanNodes\n  96: func SearchSymbols\n  218: func kindArgs\n  225: func BuildFTSQuery\n  235: func resolveSymbolIds\n  251: func getNodeByID\n  264: func Callers\n  322: func queryIdsAsAny\n  331: func Callees\n  381: func findNodeByName\n  394: func Impact\n  466: func GetNode\n  485: func countEdges\n  495: func readLines\n  527: func Files\n  560: func GetStatus\ninternal/graph/sync.go (7 matches)\n  45: func ParseFile\n  58: func Sync\n  195: func removeFile\n  219: func replaceFile\n  279: func splitCamel\n  299: func EnsureIndexed\n  310: func ResolveRoot\ninternal/graph/explore.go (3 matches)\n  57: func Explore\n  448: func fenceLang\n  462: func appendSeed\ninternal/graph/graph_test.go (8 matches)\n  12: func testStore\n  23: func writeFile\n  44: func (g *Greeter) Greet\n  50: func (g *Greeter) assemble\n  54: func Run\n  101: func TestSyncParseAndQuery\n  132: writeFile(t, root, \"demo.go\", sampleGo+\"\\nfunc Extra() { Run() }\\n\")\n  226: func TestExplore\ninternal/graph/model.go (4 matches)\n  72: func NodeID\n  79: func LanguageForPath\n  94: func buildFileNode\n  125: func splitLinesKeep\ninternal/graph/go_parser.go (3 matches)\n  21: func ParseGo\n  220: func calleeName\n  238: func recvTypeName\ninternal/graph/heur.go (13 matches)\n  31: func cleanJSLines\n  94: func blockEnd\n  112: func depthAtStart\n  124: func ParseTSJS\n  316: func collectCalls\n  360: func itoa\n  382: func cleanSig\n  386: func trunc\n  394: func sigHeader\n  404: func isJSExported\n  409: func jsDocAbove\n  468: func pyIndent\n  483: func ParsePython\ninternal/mcp/server.go (5 matches)\n  59: func (s *Server) write\n  69: func (s *Server) result\n  73: func (s *Server) fail\n  78: func (s *Server) Serve\n  118: func (s *Server) handle\ninternal/mcp/tools.go (40 matches)\n  27: func schemaObj\n  35: func prop\n  190: func argStr\n  202: func argInt\n  217: func argBool\n  227: func argStrings\n  255: func (e Env) project\n  265: func (e Env) session\n  272: func (e Env) agent\n  279: func (e Env) root\n  288: func CallTool\n  332: func firstLine\n  343: func clipStr\n  350: func srcID\n  352: func toolExecute\n  425: func toolBatch\n  477: func stripHTML\n  492: func toolIndex\n  617: func isBinary\n  630: func toolSearch\n  705: func labelStr\n  707: func limitList\n  716: func toolResume\n  800: func resumeLine\n  832: func toolStats\n  853: func toolPurge\n  927: func toolExplore\n  955: func kindLabel\n  962: func toolSearchSymbols\n  993: func toolCallers\n  1012: func toolCallees\n  1035: func toolImpact\n  1054: func toolNode\n  1087: func fenceLangFor\n  1099: func toolFiles\n  1117: func toolStatus\n  1139: func acpSession\n  1146: func toolACPStatus\n  1168: func toolCompress\n  1210: func toolDecompress\ninternal/mcp/server_test.go (4 matches)\n  12: func testServer\n  25: func callTool\n  30: func TestCallToolBasics\n  92: func TestServeProtocol\ninternal/dashboard/answer_quality.go (1 matches)\n  14: func loadAnswerQuality\ninternal/dashboard/dashboard.go (15 matches)\n  29: func New\n  31: func (s *Server) Handler\n  47: func (s *Server) ListenAndServe\n  56: func writeJSON\n  63: func parseLimit\n  75: func projectFromRequest\n  83: func (s *Server) handlePage\n  93: func (s *Server) handleHealth\n  129: func (s *Server) listProjects\n  151: func (s *Server) handleOverview\n  208: func (s *Server) handleSummary\n  290: func (s *Server) handleHistory\n  339: func (s *Server) handleEvents\n  397: func (s *Server) handleSources\n  441: func (s *Server) handleSearch\ninternal/dashboard/dashboard_test.go (2 matches)\n  16: func TestDashboardAPI\n  104: func TestDashboardTraces\ninternal/dashboard/traces.go (11 matches)\n  60: func attrInt\n  77: func attrFloat\n  94: func attrStr\n  102: func (s *Server) loadTraceSpans\n  124: func summarizeTrace\n  236: func (s *Server) queryTraces\n  264: func (s *Server) handleTraces\n  292: func (s *Server) handleTracesCSV\n  317: func itoa64\n  319: func (s *Server) handleTraceDetail\n  342: func otlpConfiguredEndpoint\ninternal/sandbox/sandbox_test.go (2 matches)\n  10: func TestRun\n  24: r, _ = Run(ctx, \"go\", \"package main\\nimport \\\"fmt\\\"\\nfunc main(){ fmt.Println(\\\"go works\\\") }\\n\", t.TempDir(), 60*time.Second)\ninternal/sandbox/sandbox.go (3 matches)\n  31: func Run\n  122: func DetectLanguage\n  137: case strings.HasPrefix(c, \"package main\"), strings.Contains(c, \"func main(\"):\ninternal/hooks/hooks.go (12 matches)\n  46: func str\n  57: func intVal\n  76: func HandleBefore\n  163: func HandleAfter\n  254: func SystemPrompt\n  264: func recordEvent\n  274: func agentOf\n  281: func isReadTool\n  289: func copyMap\n  297: func short\n  304: func itoa\n  306: func langFor\ninternal/hooks/hooks_test.go (3 matches)\n  13: func testStore\n  24: func TestOpenCodeBeforeAfter\n  85: func TestAdapters\ninternal/hooks/adapters.go (7 matches)\n  15: func extractText\n  46: func absRoot\n  58: func ProjectName\n  60: func projectName\n  81: func OpenCodeHook\n  132: func ClaudeHook\n  210: func DebugString\ninternal/index/index.go (17 matches)\n  35: func ChunkText\n  125: func IndexText\n  152: func Tokenize\n  170: func BuildFTSQuery\n  222: func Search\n  309: func queryPorter\n  332: func queryTrigram\n  365: func queryLike\n  393: func queryChunkRows\n  412: func toInt64\n  431: func snippet\n  468: func clip\n  482: func PickByIntent\n  549: func MarshalHits\n  555: func CountChunks\n  563: func LookupSource\n  572: func SourceChunks\ninternal/index/digest.go (5 matches)\n  31: func HasIntentMatch\n  56: func digestSkeleton\n  63: func digestLineScore\n  90: func digestClip\n  113: func DigestChunks\ninternal/index/index_test.go (3 matches)\n  10: func testStore\n  21: func TestChunkText\n  41: func TestIndexSearchAndPick\ninternal/index/digest_test.go (3 matches)\n  8: func TestDigestChunksKeepsFactsAndShrinks\n  41: func TestHasIntentMatch\n  51: func TestDigestChunksSingleChunkClips\ninternal/filter/builtin_test.go (6 matches)\n  9: func TestBuiltinsApply\n  50: // grep keeps locations and compacts func signatures; every match in a large file stays\n  52: big.WriteString(\"internal/query.go:331:func Callees(st *store.Store, project, symbol string, limit int) ([]Call, error) {\\n\")\n\n... (output truncated at 7973 bytes of 10363)\n[tokensave recall 9996d08ebd2f — full 26901-byte output: `tokensave recall 9996d08ebd2f`]\n"
       },
       "conditions": {
         "raw": {
@@ -38,14 +38,14 @@
           "accuracy_pct": 100.0,
           "recovery_rate_pct": null,
           "calls": 8,
-          "input_tokens": 27704,
-          "output_tokens": 851,
-          "avg_input_tokens_per_question": 3463.0,
-          "avg_output_tokens_per_question": 106.4,
-          "context_bytes_total": 92924,
-          "avg_context_bytes_per_question": 11615.5,
-          "cost_usd": 0.156843,
-          "median_latency_ms": 1999,
+          "input_tokens": 34124,
+          "output_tokens": 950,
+          "avg_input_tokens_per_question": 4265.5,
+          "avg_output_tokens_per_question": 118.8,
+          "context_bytes_total": 116844,
+          "avg_context_bytes_per_question": 14605.5,
+          "cost_usd": 0.19149,
+          "median_latency_ms": 2225,
           "evidence_coverage_pct": 100.0
         },
         "filtered": {
@@ -54,14 +54,14 @@
           "accuracy_pct": 100.0,
           "recovery_rate_pct": null,
           "calls": 8,
-          "input_tokens": 13892,
-          "output_tokens": 695,
-          "avg_input_tokens_per_question": 1736.5,
-          "avg_output_tokens_per_question": 86.9,
-          "context_bytes_total": 35024,
-          "avg_context_bytes_per_question": 4378.0,
-          "cost_usd": 0.083883,
-          "median_latency_ms": 1921,
+          "input_tokens": 13976,
+          "output_tokens": 807,
+          "avg_input_tokens_per_question": 1747.0,
+          "avg_output_tokens_per_question": 100.9,
+          "context_bytes_total": 36984,
+          "avg_context_bytes_per_question": 4623.0,
+          "cost_usd": 0.085879,
+          "median_latency_ms": 1853,
           "evidence_coverage_pct": 100.0
         },
         "filtered_adaptive": {
@@ -73,12 +73,12 @@
           "recovered_after_trigger": 0,
           "recovery_rate_pct": 100.0,
           "calls": 8,
-          "input_tokens": 13892,
-          "output_tokens": 695,
-          "avg_input_tokens_per_question": 1736.5,
-          "avg_output_tokens_per_question": 86.9,
-          "avg_context_bytes_per_question": 4378.0,
-          "cost_usd": 0.083883,
+          "input_tokens": 13976,
+          "output_tokens": 807,
+          "avg_input_tokens_per_question": 1747.0,
+          "avg_output_tokens_per_question": 100.9,
+          "avg_context_bytes_per_question": 4623.0,
+          "cost_usd": 0.085879,
           "evidence_coverage_pct": 100.0
         }
       },
@@ -88,21 +88,21 @@
           "cond": "raw",
           "qid": "F_GT1",
           "question": "Which test functions ran in the tokensave/internal/graph package? List their names.",
-          "context_bytes": 1733,
-          "prompt_chars": 2428,
+          "context_bytes": 2310,
+          "prompt_chars": 3005,
           "answer": "TestSyncParseAndQuery, TestExplore",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 647,
-            "output_tokens": 101,
+            "input_tokens": 834,
+            "output_tokens": 104,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 775
+            "total_input_tokens": 962
           },
-          "total_cost_usd": 0.005823999999999999,
-          "duration_ms": 1999,
+          "total_cost_usd": 0.006834,
+          "duration_ms": 2647,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -114,21 +114,21 @@
           "cond": "raw",
           "qid": "F_GT2",
           "question": "Which packages had no test files in this `go test -v ./...` run? List them.",
-          "context_bytes": 1733,
-          "prompt_chars": 2414,
-          "answer": "tokensave, tokensave/internal/app, tokensave/internal/store",
+          "context_bytes": 2310,
+          "prompt_chars": 2991,
+          "answer": "tokensave, tokensave/internal/app, tokensave/internal/store, tokensave/internal/traces",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 763,
-            "output_tokens": 143,
+            "input_tokens": 966,
+            "output_tokens": 174,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 16,
-            "total_input_tokens": 779
+            "cache_read_input_tokens": 0,
+            "total_input_tokens": 966
           },
-          "total_cost_usd": 0.007398,
-          "duration_ms": 1883,
+          "total_cost_usd": 0.00918,
+          "duration_ms": 2142,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -140,21 +140,21 @@
           "cond": "raw",
           "qid": "F_GT3",
           "question": "How many packages are reported as passing (ok)? Answer with the number.",
-          "context_bytes": 1733,
-          "prompt_chars": 2392,
-          "answer": "10",
+          "context_bytes": 2310,
+          "prompt_chars": 2969,
+          "answer": "12",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 771,
-            "output_tokens": 220,
+            "input_tokens": 830,
+            "output_tokens": 244,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 0,
-            "total_input_tokens": 771
+            "cache_read_input_tokens": 128,
+            "total_input_tokens": 958
           },
-          "total_cost_usd": 0.009355,
-          "duration_ms": 3130,
+          "total_cost_usd": 0.010313999999999999,
+          "duration_ms": 4402,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -166,21 +166,21 @@
           "cond": "raw",
           "qid": "F_GT4",
           "question": "Which test functions ran in the tokensave/internal/shell package? List their names.",
-          "context_bytes": 1733,
-          "prompt_chars": 2428,
+          "context_bytes": 2310,
+          "prompt_chars": 3005,
           "answer": "TestRewrite, TestSplitChain",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 648,
-            "output_tokens": 95,
+            "input_tokens": 835,
+            "output_tokens": 103,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 776
+            "total_input_tokens": 963
           },
-          "total_cost_usd": 0.005679,
-          "duration_ms": 5606,
+          "total_cost_usd": 0.006814,
+          "duration_ms": 2225,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -192,21 +192,21 @@
           "cond": "raw",
           "qid": "F_GR1",
           "question": "At which file:line is `func Rewrite` defined in internal/shell/shell.go?",
-          "context_bytes": 21498,
-          "prompt_chars": 22173,
-          "answer": "internal/shell/shell.go:165",
+          "context_bytes": 26901,
+          "prompt_chars": 27576,
+          "answer": "`internal/shell/shell.go:165` (line 165)",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 6024,
-            "output_tokens": 34,
+            "input_tokens": 7570,
+            "output_tokens": 83,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
-            "total_input_tokens": 6152
+            "cache_read_input_tokens": 0,
+            "total_input_tokens": 7570
           },
-          "total_cost_usd": 0.031034000000000003,
-          "duration_ms": 1482,
+          "total_cost_usd": 0.039925,
+          "duration_ms": 2219,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -218,21 +218,21 @@
           "cond": "raw",
           "qid": "F_GR2",
           "question": "At which file:line is `func Callees` defined in internal/graph/query.go?",
-          "context_bytes": 21498,
-          "prompt_chars": 22173,
+          "context_bytes": 26901,
+          "prompt_chars": 27576,
           "answer": "internal/graph/query.go:331",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 6024,
-            "output_tokens": 81,
+            "input_tokens": 7570,
+            "output_tokens": 82,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
-            "total_input_tokens": 6152
+            "cache_read_input_tokens": 0,
+            "total_input_tokens": 7570
           },
-          "total_cost_usd": 0.032209,
-          "duration_ms": 2069,
+          "total_cost_usd": 0.039900000000000005,
+          "duration_ms": 9540,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -244,21 +244,21 @@
           "cond": "raw",
           "qid": "F_GR3",
           "question": "How many matches of `func ` were reported in internal/runner/runner.go?",
-          "context_bytes": 21498,
-          "prompt_chars": 22158,
+          "context_bytes": 26901,
+          "prompt_chars": 27561,
           "answer": "3",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 6146,
-            "output_tokens": 112,
+            "input_tokens": 7436,
+            "output_tokens": 119,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 0,
-            "total_input_tokens": 6146
+            "cache_read_input_tokens": 128,
+            "total_input_tokens": 7564
           },
-          "total_cost_usd": 0.03353,
-          "duration_ms": 1925,
+          "total_cost_usd": 0.040219,
+          "duration_ms": 2064,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -270,21 +270,21 @@
           "cond": "raw",
           "qid": "F_GR4",
           "question": "At which line is `func TestOpenCodeBeforeAfter` defined in internal/hooks/hooks_test.go?",
-          "context_bytes": 21498,
-          "prompt_chars": 22189,
+          "context_bytes": 26901,
+          "prompt_chars": 27592,
           "answer": "internal/hooks/hooks_test.go:24",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 6025,
-            "output_tokens": 65,
+            "input_tokens": 7443,
+            "output_tokens": 41,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 6153
+            "total_input_tokens": 7571
           },
-          "total_cost_usd": 0.031814,
-          "duration_ms": 1970,
+          "total_cost_usd": 0.038304,
+          "duration_ms": 1404,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -296,21 +296,21 @@
           "cond": "filtered",
           "qid": "F_GT1",
           "question": "Which test functions ran in the tokensave/internal/graph package? List their names.",
-          "context_bytes": 886,
-          "prompt_chars": 1578,
+          "context_bytes": 1134,
+          "prompt_chars": 1827,
           "answer": "TestSyncParseAndQuery, TestExplore",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 407,
+            "input_tokens": 485,
             "output_tokens": 60,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 16,
-            "total_input_tokens": 423
+            "cache_read_input_tokens": 0,
+            "total_input_tokens": 485
           },
-          "total_cost_usd": 0.0035430000000000006,
-          "duration_ms": 1077,
+          "total_cost_usd": 0.003925,
+          "duration_ms": 1301,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -322,21 +322,21 @@
           "cond": "filtered",
           "qid": "F_GT2",
           "question": "Which packages had no test files in this `go test -v ./...` run? List them.",
-          "context_bytes": 886,
-          "prompt_chars": 1564,
-          "answer": "tokensave, tokensave/internal/app, tokensave/internal/store",
+          "context_bytes": 1134,
+          "prompt_chars": 1813,
+          "answer": "tokensave, tokensave/internal/app, tokensave/internal/store, tokensave/internal/traces",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 299,
-            "output_tokens": 76,
+            "input_tokens": 345,
+            "output_tokens": 168,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
-            "total_input_tokens": 427
+            "cache_read_input_tokens": 144,
+            "total_input_tokens": 489
           },
-          "total_cost_usd": 0.0034590000000000003,
-          "duration_ms": 1573,
+          "total_cost_usd": 0.005997,
+          "duration_ms": 2271,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -348,21 +348,21 @@
           "cond": "filtered",
           "qid": "F_GT3",
           "question": "How many packages are reported as passing (ok)? Answer with the number.",
-          "context_bytes": 886,
-          "prompt_chars": 1542,
-          "answer": "10",
+          "context_bytes": 1134,
+          "prompt_chars": 1791,
+          "answer": "12",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 419,
-            "output_tokens": 60,
+            "input_tokens": 353,
+            "output_tokens": 209,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 0,
-            "total_input_tokens": 419
+            "cache_read_input_tokens": 128,
+            "total_input_tokens": 481
           },
-          "total_cost_usd": 0.003595,
-          "duration_ms": 1921,
+          "total_cost_usd": 0.007054,
+          "duration_ms": 3113,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -374,21 +374,21 @@
           "cond": "filtered",
           "qid": "F_GT4",
           "question": "Which test functions ran in the tokensave/internal/shell package? List their names.",
-          "context_bytes": 886,
-          "prompt_chars": 1578,
+          "context_bytes": 1134,
+          "prompt_chars": 1827,
           "answer": "TestRewrite, TestSplitChain",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 296,
-            "output_tokens": 42,
+            "input_tokens": 358,
+            "output_tokens": 48,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 424
+            "total_input_tokens": 486
           },
-          "total_cost_usd": 0.002594,
-          "duration_ms": 1422,
+          "total_cost_usd": 0.003054,
+          "duration_ms": 1853,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -400,21 +400,21 @@
           "cond": "filtered",
           "qid": "F_GR1",
           "question": "At which file:line is `func Rewrite` defined in internal/shell/shell.go?",
-          "context_bytes": 7870,
-          "prompt_chars": 8542,
+          "context_bytes": 8112,
+          "prompt_chars": 8784,
           "answer": "internal/shell/shell.go:165",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 2923,
-            "output_tokens": 135,
+            "input_tokens": 2866,
+            "output_tokens": 147,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
-            "total_input_tokens": 3051
+            "cache_read_input_tokens": 144,
+            "total_input_tokens": 3010
           },
-          "total_cost_usd": 0.018054,
-          "duration_ms": 2113,
+          "total_cost_usd": 0.018077,
+          "duration_ms": 3992,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -426,21 +426,21 @@
           "cond": "filtered",
           "qid": "F_GR2",
           "question": "At which file:line is `func Callees` defined in internal/graph/query.go?",
-          "context_bytes": 7870,
-          "prompt_chars": 8542,
+          "context_bytes": 8112,
+          "prompt_chars": 8784,
           "answer": "internal/graph/query.go:331",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 3051,
-            "output_tokens": 162,
+            "input_tokens": 2882,
+            "output_tokens": 71,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 0,
-            "total_input_tokens": 3051
+            "cache_read_input_tokens": 128,
+            "total_input_tokens": 3010
           },
-          "total_cost_usd": 0.019305,
-          "duration_ms": 10261,
+          "total_cost_usd": 0.016249,
+          "duration_ms": 1782,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -452,21 +452,21 @@
           "cond": "filtered",
           "qid": "F_GR3",
           "question": "How many matches of `func ` were reported in internal/runner/runner.go?",
-          "context_bytes": 7870,
-          "prompt_chars": 8527,
+          "context_bytes": 8112,
+          "prompt_chars": 8769,
           "answer": "3",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 2917,
-            "output_tokens": 67,
+            "input_tokens": 2876,
+            "output_tokens": 46,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 3045
+            "total_input_tokens": 3004
           },
-          "total_cost_usd": 0.016324,
-          "duration_ms": 1462,
+          "total_cost_usd": 0.015594,
+          "duration_ms": 1384,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -478,21 +478,21 @@
           "cond": "filtered",
           "qid": "F_GR4",
           "question": "At which line is `func TestOpenCodeBeforeAfter` defined in internal/hooks/hooks_test.go?",
-          "context_bytes": 7870,
-          "prompt_chars": 8558,
+          "context_bytes": 8112,
+          "prompt_chars": 8800,
           "answer": "internal/hooks/hooks_test.go:24",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 2924,
-            "output_tokens": 93,
+            "input_tokens": 2883,
+            "output_tokens": 58,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 3052
+            "total_input_tokens": 3011
           },
-          "total_cost_usd": 0.017009,
-          "duration_ms": 2297,
+          "total_cost_usd": 0.015929000000000002,
+          "duration_ms": 1826,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -522,13 +522,13 @@
           "recovery_rate_pct": null,
           "calls": 6,
           "input_tokens": 92428,
-          "output_tokens": 411,
+          "output_tokens": 430,
           "avg_input_tokens_per_question": 15404.7,
-          "avg_output_tokens_per_question": 68.5,
+          "avg_output_tokens_per_question": 71.7,
           "context_bytes_total": 300390,
           "avg_context_bytes_per_question": 50065.0,
-          "cost_usd": 0.263831,
-          "median_latency_ms": 2066,
+          "cost_usd": 0.195834,
+          "median_latency_ms": 2098,
           "evidence_coverage_pct": 100.0
         },
         "hook": {
@@ -538,13 +538,13 @@
           "recovery_rate_pct": null,
           "calls": 6,
           "input_tokens": 2818,
-          "output_tokens": 350,
+          "output_tokens": 447,
           "avg_input_tokens_per_question": 469.7,
-          "avg_output_tokens_per_question": 58.3,
+          "avg_output_tokens_per_question": 74.5,
           "context_bytes_total": 6468,
           "avg_context_bytes_per_question": 1078.0,
-          "cost_usd": 0.01996,
-          "median_latency_ms": 1636,
+          "cost_usd": 0.021233,
+          "median_latency_ms": 3228,
           "evidence_coverage_pct": 100.0
         },
         "hook_adaptive": {
@@ -557,11 +557,11 @@
           "recovery_rate_pct": 100.0,
           "calls": 6,
           "input_tokens": 2818,
-          "output_tokens": 350,
+          "output_tokens": 447,
           "avg_input_tokens_per_question": 469.7,
-          "avg_output_tokens_per_question": 58.3,
+          "avg_output_tokens_per_question": 74.5,
           "avg_context_bytes_per_question": 1078.0,
-          "cost_usd": 0.01996,
+          "cost_usd": 0.021233,
           "evidence_coverage_pct": 100.0
         }
       },
@@ -578,14 +578,14 @@
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 15258,
-            "output_tokens": 59,
+            "input_tokens": 42,
+            "output_tokens": 58,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 144,
+            "cache_read_input_tokens": 15360,
             "total_input_tokens": 15402
           },
-          "total_cost_usd": 0.077837,
-          "duration_ms": 3938,
+          "total_cost_usd": 0.00934,
+          "duration_ms": 2098,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -599,19 +599,19 @@
           "question": "What is the database failover timeout and what pgbouncer port is used?",
           "context_bytes": 50065,
           "prompt_chars": 50729,
-          "answer": "Timeout: 45 seconds; pgbouncer port: 6432.",
+          "answer": "45 seconds; port 6432",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
             "input_tokens": 15405,
-            "output_tokens": 52,
+            "output_tokens": 85,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
             "total_input_tokens": 15405
           },
-          "total_cost_usd": 0.07832499999999999,
-          "duration_ms": 2066,
+          "total_cost_usd": 0.07915,
+          "duration_ms": 2004,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -625,19 +625,19 @@
           "question": "For deploy rollback, what is the feature flag name and which migration number is required?",
           "context_bytes": 50065,
           "prompt_chars": 50763,
-          "answer": "Feature flag: ROLLBACK_SAFE; required migration: 0042",
+          "answer": "**ROLLBACK_SAFE** and migration **0042**",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 15280,
-            "output_tokens": 69,
+            "input_tokens": 48,
+            "output_tokens": 73,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
+            "cache_read_input_tokens": 15360,
             "total_input_tokens": 15408
           },
-          "total_cost_usd": 0.078189,
-          "duration_ms": 1545,
+          "total_cost_usd": 0.009745,
+          "duration_ms": 2122,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -651,19 +651,19 @@
           "question": "What eviction policy does the cache use, and what are maxSize and ttl?",
           "context_bytes": 50065,
           "prompt_chars": 50733,
-          "answer": "policy: LRU, maxSize: 4096, ttl: 300s",
+          "answer": "LRU, 4096, 300s",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 46,
-            "output_tokens": 83,
+            "input_tokens": 15278,
+            "output_tokens": 79,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 15360,
+            "cache_read_input_tokens": 128,
             "total_input_tokens": 15406
           },
-          "total_cost_usd": 0.009985,
-          "duration_ms": 1930,
+          "total_cost_usd": 0.078429,
+          "duration_ms": 1992,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -677,19 +677,19 @@
           "question": "What is the worker pool concurrency and queue capacity?",
           "context_bytes": 50065,
           "prompt_chars": 50709,
-          "answer": "24 and 512",
+          "answer": "24, 512",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
             "input_tokens": 38,
-            "output_tokens": 56,
+            "output_tokens": 40,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 15360,
             "total_input_tokens": 15398
           },
-          "total_cost_usd": 0.00927,
-          "duration_ms": 1635,
+          "total_cost_usd": 0.00887,
+          "duration_ms": 1400,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -703,19 +703,19 @@
           "question": "How often does the auth signing key rotate, and what is its key id (kid)?",
           "context_bytes": 50065,
           "prompt_chars": 50744,
-          "answer": "The auth signing key rotates every 36 hours, and its current kid is key-2026-12.",
+          "answer": "The auth signing key rotates every **36 hours**, and its current key id (kid) is **key-2026-12**.",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
             "input_tokens": 49,
-            "output_tokens": 92,
+            "output_tokens": 95,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 15360,
             "total_input_tokens": 15409
           },
-          "total_cost_usd": 0.010225,
-          "duration_ms": 2407,
+          "total_cost_usd": 0.0103,
+          "duration_ms": 2428,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -734,14 +734,14 @@
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 339,
-            "output_tokens": 41,
+            "input_tokens": 83,
+            "output_tokens": 65,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
+            "cache_read_input_tokens": 384,
             "total_input_tokens": 467
           },
-          "total_cost_usd": 0.002784,
-          "duration_ms": 1335,
+          "total_cost_usd": 0.002232,
+          "duration_ms": 5530,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -761,13 +761,13 @@
           "evidence_in_context": true,
           "usage": {
             "input_tokens": 342,
-            "output_tokens": 51,
+            "output_tokens": 85,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
             "total_input_tokens": 470
           },
-          "total_cost_usd": 0.003049,
-          "duration_ms": 8751,
+          "total_cost_usd": 0.003899,
+          "duration_ms": 3228,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -781,19 +781,19 @@
           "question": "For deploy rollback, what is the feature flag name and which migration number is required?",
           "context_bytes": 1078,
           "prompt_chars": 1773,
-          "answer": "Feature flag: ROLLBACK_SAFE; required migration: 0042",
+          "answer": "Feature flag: **ROLLBACK_SAFE**; required migration: **0042** (must be applied first).",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 473,
-            "output_tokens": 66,
+            "input_tokens": 345,
+            "output_tokens": 77,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 0,
+            "cache_read_input_tokens": 128,
             "total_input_tokens": 473
           },
-          "total_cost_usd": 0.004015,
-          "duration_ms": 1563,
+          "total_cost_usd": 0.003714,
+          "duration_ms": 1473,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -807,19 +807,19 @@
           "question": "What eviction policy does the cache use, and what are maxSize and ttl?",
           "context_bytes": 1078,
           "prompt_chars": 1743,
-          "answer": "LRU, 4096, 300s",
+          "answer": "LRU, 4096 entries, 300s",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
             "input_tokens": 343,
-            "output_tokens": 67,
+            "output_tokens": 68,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
             "total_input_tokens": 471
           },
-          "total_cost_usd": 0.0034539999999999996,
-          "duration_ms": 1791,
+          "total_cost_usd": 0.0034789999999999995,
+          "duration_ms": 1398,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -838,14 +838,14 @@
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 335,
-            "output_tokens": 44,
+            "input_tokens": 463,
+            "output_tokens": 76,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
+            "cache_read_input_tokens": 0,
             "total_input_tokens": 463
           },
-          "total_cost_usd": 0.002839,
-          "duration_ms": 1315,
+          "total_cost_usd": 0.004215,
+          "duration_ms": 1412,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -859,19 +859,19 @@
           "question": "How often does the auth signing key rotate, and what is its key id (kid)?",
           "context_bytes": 1078,
           "prompt_chars": 1754,
-          "answer": "Rotation interval: every 36 hours; kid: key-2026-12.",
+          "answer": "The auth signing key rotates every **36 hours**, and its current key id (kid) is **key-2026-12**.",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
             "input_tokens": 346,
-            "output_tokens": 81,
+            "output_tokens": 76,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
             "total_input_tokens": 474
           },
-          "total_cost_usd": 0.0038189999999999995,
-          "duration_ms": 1636,
+          "total_cost_usd": 0.0036940000000000002,
+          "duration_ms": 8094,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -882,14 +882,16 @@
     },
     "explore": {
       "description": "Code exploration (ts_explore) + ts_node recovery",
-      "query": "handle shell command rewrite",
+      "query": "Rewrite function shell hook constants",
       "selected_files": [
-        "internal/shell/shell.go",
         "internal/hooks/hooks.go",
-        "internal/runner/runner.go"
+        "internal/shell/shell.go",
+        "internal/hooks/adapters.go",
+        "internal/store/store.go",
+        "internal/hooks/hooks_test.go"
       ],
-      "explore_output_bytes": 10759,
-      "raw_selected_files_bytes": 19002,
+      "explore_output_bytes": 17089,
+      "raw_selected_files_bytes": 41084,
       "conditions": {
         "raw": {
           "questions": 6,
@@ -897,14 +899,14 @@
           "accuracy_pct": 100.0,
           "recovery_rate_pct": null,
           "calls": 6,
-          "input_tokens": 34563,
-          "output_tokens": 875,
-          "avg_input_tokens_per_question": 5760.5,
-          "avg_output_tokens_per_question": 145.8,
-          "context_bytes_total": 114012,
-          "avg_context_bytes_per_question": 19002.0,
-          "cost_usd": 0.191738,
-          "median_latency_ms": 3384,
+          "input_tokens": 73095,
+          "output_tokens": 1116,
+          "avg_input_tokens_per_question": 12182.5,
+          "avg_output_tokens_per_question": 186.0,
+          "context_bytes_total": 246504,
+          "avg_context_bytes_per_question": 41084.0,
+          "cost_usd": 0.391575,
+          "median_latency_ms": 4922,
           "evidence_coverage_pct": 100.0
         },
         "explore": {
@@ -913,14 +915,14 @@
           "accuracy_pct": 100.0,
           "recovery_rate_pct": null,
           "calls": 6,
-          "input_tokens": 19869,
+          "input_tokens": 31173,
           "output_tokens": 790,
-          "avg_input_tokens_per_question": 3311.5,
+          "avg_input_tokens_per_question": 5195.5,
           "avg_output_tokens_per_question": 131.7,
-          "context_bytes_total": 64554,
-          "avg_context_bytes_per_question": 10759.0,
-          "cost_usd": 0.116719,
-          "median_latency_ms": 2779,
+          "context_bytes_total": 102534,
+          "avg_context_bytes_per_question": 17089.0,
+          "cost_usd": 0.173815,
+          "median_latency_ms": 3139,
           "evidence_coverage_pct": 100.0
         },
         "explore_adaptive": {
@@ -932,12 +934,12 @@
           "recovered_after_trigger": 0,
           "recovery_rate_pct": 100.0,
           "calls": 6,
-          "input_tokens": 19869,
+          "input_tokens": 31173,
           "output_tokens": 790,
-          "avg_input_tokens_per_question": 3311.5,
+          "avg_input_tokens_per_question": 5195.5,
           "avg_output_tokens_per_question": 131.7,
-          "avg_context_bytes_per_question": 10759.0,
-          "cost_usd": 0.116719,
+          "avg_context_bytes_per_question": 17089.0,
+          "cost_usd": 0.173815,
           "evidence_coverage_pct": 100.0
         }
       },
@@ -947,21 +949,21 @@
           "cond": "raw",
           "qid": "C_Q1",
           "question": "What is the exact integer value of ReadDenyBytes in internal/hooks/hooks.go?",
-          "context_bytes": 19002,
-          "prompt_chars": 19657,
+          "context_bytes": 41084,
+          "prompt_chars": 41741,
           "answer": "16384",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 5616,
-            "output_tokens": 81,
+            "input_tokens": 12182,
+            "output_tokens": 75,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 144,
-            "total_input_tokens": 5760
+            "cache_read_input_tokens": 0,
+            "total_input_tokens": 12182
           },
-          "total_cost_usd": 0.030177,
-          "duration_ms": 1722,
+          "total_cost_usd": 0.062785,
+          "duration_ms": 2300,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -973,21 +975,21 @@
           "cond": "raw",
           "qid": "C_Q2",
           "question": "What is the exact integer value of PostIndexBytes in internal/hooks/hooks.go?",
-          "context_bytes": 19002,
-          "prompt_chars": 19658,
+          "context_bytes": 41084,
+          "prompt_chars": 41742,
           "answer": "4096",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 5759,
-            "output_tokens": 64,
+            "input_tokens": 12181,
+            "output_tokens": 136,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
-            "total_input_tokens": 5759
+            "total_input_tokens": 12181
           },
-          "total_cost_usd": 0.030395000000000002,
-          "duration_ms": 1425,
+          "total_cost_usd": 0.064305,
+          "duration_ms": 3375,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -999,21 +1001,21 @@
           "cond": "raw",
           "qid": "C_Q3",
           "question": "Which command base names does shell.Rewrite skip (leave unwrapped)?",
-          "context_bytes": 19002,
-          "prompt_chars": 19658,
+          "context_bytes": 41084,
+          "prompt_chars": 41742,
           "answer": "tokensave, rtk, ts",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 5631,
-            "output_tokens": 134,
+            "input_tokens": 12053,
+            "output_tokens": 136,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 5759
+            "total_input_tokens": 12181
           },
-          "total_cost_usd": 0.031569,
-          "duration_ms": 4820,
+          "total_cost_usd": 0.063729,
+          "duration_ms": 7952,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1025,21 +1027,21 @@
           "cond": "raw",
           "qid": "C_Q4",
           "question": "What exact command string does shell.Rewrite wrap a recognized single command with?",
-          "context_bytes": 19002,
-          "prompt_chars": 19680,
-          "answer": "**Answer: `tokensave run '<cmd>'`**\n\nSpecifically, `rewriteSingle` returns `pre + \"tokensave run \" + QuoteSingle(core)` — i.e., any harmless prefix (env assignments, `sudo`, `time`, `command`, `exec`, `nohup`, `nice`, `env`, `builtin`) is preserved, followed by `tokensave run ` and the core command wrapped in single quotes via `QuoteSingle` (which escapes embedded single quotes as `'\\''`).",
+          "context_bytes": 41084,
+          "prompt_chars": 41764,
+          "answer": "`shell.Rewrite` wraps a recognized simple command by producing:\n\n```go\npre + \"tokensave run \" + QuoteSingle(core)\n```\n\ni.e., the exact command string is `tokensave run '<core>'` — the core command is single-quoted via `QuoteSingle` (which escapes embedded single quotes as `'\\''`), and any harmless prefix (env assignments, `sudo`, `time`, `command`, `exec`, `nohup`, `nice`, `env`, `builtin`, plus sudo flags) is preserved in front of it.",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 5633,
-            "output_tokens": 255,
+            "input_tokens": 12183,
+            "output_tokens": 284,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
-            "total_input_tokens": 5761
+            "cache_read_input_tokens": 0,
+            "total_input_tokens": 12183
           },
-          "total_cost_usd": 0.034604,
-          "duration_ms": 3472,
+          "total_cost_usd": 0.06801499999999999,
+          "duration_ms": 4922,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1051,21 +1053,21 @@
           "cond": "raw",
           "qid": "C_Q5",
           "question": "What action value and what extra field does hooks.HandleBefore return when it denies an oversized read?",
-          "context_bytes": 19002,
-          "prompt_chars": 19700,
-          "answer": "**Action value:** `\"deny\"`\n**Extra field:** `\"reason\"` (set to the explanatory reason string, e.g. the message telling the agent to use `ts_explore`/`ts_index`/`ts_search` or Read with offset/limit)\n\nRelevant code: `return map[string]any{\"action\": \"deny\", \"reason\": reason}`",
+          "context_bytes": 41084,
+          "prompt_chars": 41784,
+          "answer": "Action value: `\"deny\"` (i.e., `{\"action\": \"deny\", ...}`), with the extra field `\"reason\"` whose value is the explanation string (file size, tokensave-active guidance suggesting ts_explore/ts_node/ts_index+ts_search, or Read with offset/limit).",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 5637,
-            "output_tokens": 208,
+            "input_tokens": 12043,
+            "output_tokens": 426,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
-            "total_input_tokens": 5765
+            "cache_read_input_tokens": 144,
+            "total_input_tokens": 12187
           },
-          "total_cost_usd": 0.033449,
-          "duration_ms": 3384,
+          "total_cost_usd": 0.070937,
+          "duration_ms": 6500,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1077,21 +1079,21 @@
           "cond": "raw",
           "qid": "C_Q6",
           "question": "What is the exact integer value of PostInlineBudget in internal/hooks/hooks.go?",
-          "context_bytes": 19002,
-          "prompt_chars": 19660,
+          "context_bytes": 41084,
+          "prompt_chars": 41744,
           "answer": "8000",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 5631,
-            "output_tokens": 133,
+            "input_tokens": 12053,
+            "output_tokens": 59,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 5759
+            "total_input_tokens": 12181
           },
-          "total_cost_usd": 0.031544,
-          "duration_ms": 2110,
+          "total_cost_usd": 0.061804,
+          "duration_ms": 2195,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1103,21 +1105,21 @@
           "cond": "explore",
           "qid": "C_Q1",
           "question": "What is the exact integer value of ReadDenyBytes in internal/hooks/hooks.go?",
-          "context_bytes": 10759,
-          "prompt_chars": 11401,
+          "context_bytes": 17089,
+          "prompt_chars": 17727,
           "answer": "16384",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 3311,
-            "output_tokens": 80,
+            "input_tokens": 5195,
+            "output_tokens": 81,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
-            "total_input_tokens": 3311
+            "total_input_tokens": 5195
           },
-          "total_cost_usd": 0.018555000000000002,
-          "duration_ms": 1698,
+          "total_cost_usd": 0.027999999999999997,
+          "duration_ms": 15140,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1129,21 +1131,21 @@
           "cond": "explore",
           "qid": "C_Q2",
           "question": "What is the exact integer value of PostIndexBytes in internal/hooks/hooks.go?",
-          "context_bytes": 10759,
-          "prompt_chars": 11402,
+          "context_bytes": 17089,
+          "prompt_chars": 17728,
           "answer": "4096",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 3182,
-            "output_tokens": 136,
+            "input_tokens": 5066,
+            "output_tokens": 135,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 3310
+            "total_input_tokens": 5194
           },
-          "total_cost_usd": 0.019374000000000002,
-          "duration_ms": 2210,
+          "total_cost_usd": 0.028769000000000003,
+          "duration_ms": 2200,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1155,21 +1157,21 @@
           "cond": "explore",
           "qid": "C_Q3",
           "question": "Which command base names does shell.Rewrite skip (leave unwrapped)?",
-          "context_bytes": 10759,
-          "prompt_chars": 11402,
+          "context_bytes": 17089,
+          "prompt_chars": 17728,
           "answer": "tokensave, rtk, ts",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 3182,
-            "output_tokens": 79,
+            "input_tokens": 5066,
+            "output_tokens": 126,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 3310
+            "total_input_tokens": 5194
           },
-          "total_cost_usd": 0.017949000000000003,
-          "duration_ms": 1575,
+          "total_cost_usd": 0.028544000000000003,
+          "duration_ms": 2098,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1181,21 +1183,21 @@
           "cond": "explore",
           "qid": "C_Q4",
           "question": "What exact command string does shell.Rewrite wrap a recognized single command with?",
-          "context_bytes": 10759,
-          "prompt_chars": 11424,
-          "answer": "`tokensave run '<cmd>'`\n\nPer the doc comment on `Rewrite` in internal/shell/shell.go (line ~165): it rewrites a shell command line \"by wrapping recognized simple commands with `tokensave run '<cmd>'`.\"",
+          "context_bytes": 17089,
+          "prompt_chars": 17750,
+          "answer": "`tokensave run '<cmd>'`\n\nPer the comment on `Rewrite` in internal/shell/shell.go: it wraps recognized simple commands with ``tokensave run '<cmd>'`` (the command quoted via single quotes, as produced by `QuoteSingle`).",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 3184,
-            "output_tokens": 134,
+            "input_tokens": 5068,
+            "output_tokens": 152,
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 128,
-            "total_input_tokens": 3312
+            "total_input_tokens": 5196
           },
-          "total_cost_usd": 0.019334,
-          "duration_ms": 3215,
+          "total_cost_usd": 0.029204,
+          "duration_ms": 3139,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1207,21 +1209,21 @@
           "cond": "explore",
           "qid": "C_Q5",
           "question": "What action value and what extra field does hooks.HandleBefore return when it denies an oversized read?",
-          "context_bytes": 10759,
-          "prompt_chars": 11444,
-          "answer": "**Action value:** `\"deny\"` — returned as `map[string]any{\"action\": \"deny\", ...}`\n\n**Extra field:** `\"reason\"` — e.g. `return map[string]any{\"action\": \"deny\", \"reason\": reason}` where `reason` explains the file is oversized and suggests using `ts_explore`/`ts_node`/`ts_index` + `ts_search`, or `Read` with offset/limit.",
+          "context_bytes": 17089,
+          "prompt_chars": 17770,
+          "answer": "**action: `\"deny\"`** — plus an extra **`\"reason\"`** field (used by ClaudeHook as the `permissionDecisionReason` value).",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 3300,
-            "output_tokens": 227,
+            "input_tokens": 5200,
+            "output_tokens": 174,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 16,
-            "total_input_tokens": 3316
+            "cache_read_input_tokens": 0,
+            "total_input_tokens": 5200
           },
-          "total_cost_usd": 0.022183,
-          "duration_ms": 2779,
+          "total_cost_usd": 0.03035,
+          "duration_ms": 4523,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],
@@ -1233,21 +1235,21 @@
           "cond": "explore",
           "qid": "C_Q6",
           "question": "What is the exact integer value of PostInlineBudget in internal/hooks/hooks.go?",
-          "context_bytes": 10759,
-          "prompt_chars": 11404,
+          "context_bytes": 17089,
+          "prompt_chars": 17730,
           "answer": "8000",
           "pass": true,
           "insufficient": false,
           "evidence_in_context": true,
           "usage": {
-            "input_tokens": 3182,
-            "output_tokens": 134,
+            "input_tokens": 5178,
+            "output_tokens": 122,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 128,
-            "total_input_tokens": 3310
+            "cache_read_input_tokens": 16,
+            "total_input_tokens": 5194
           },
-          "total_cost_usd": 0.019324,
-          "duration_ms": 11650,
+          "total_cost_usd": 0.028948000000000005,
+          "duration_ms": 2487,
           "models": [
             "zhipu/glm-5.3[1m]"
           ],

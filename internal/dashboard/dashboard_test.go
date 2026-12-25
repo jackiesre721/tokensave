@@ -54,7 +54,7 @@ func TestDashboardAPI(t *testing.T) {
 		return string(b)
 	}
 
-	if page := get("/"); !strings.Contains(page, "tokensave") || !strings.Contains(page, "/api/overview") {
+	if page := get("/"); !strings.Contains(page, "tokensave") || !strings.Contains(page, "/api/summary") {
 		t.Fatalf("dashboard page looks wrong")
 	}
 

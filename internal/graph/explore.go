@@ -294,7 +294,7 @@ func Explore(st *store.Store, project, root, query string, maxFiles int) (Explor
 				coveredTop = true
 			}
 		}
-		if !coveredTop && len(ranges) < 6 {
+		if !coveredTop {
 			ranges = append(ranges, LineRange{Start: 1, End: headerEnd, Label: "header"})
 		}
 		if len(ranges) == 0 {

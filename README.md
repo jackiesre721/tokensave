@@ -166,7 +166,7 @@ tokensave serve --open      # http://127.0.0.1:7788
 页面只展示两个用户最关心的整体数字，不显示任何明细：
 
 - 大卡片 1：**已节省 Token**（全时段过滤 + Hook）
-- 大卡片 2：**输出质量**（可评估 trace 的平均信息保留率、最低值、丢失关键行数）
+- 大卡片 2：**大模型回答质量（压缩后 vs 原始）**，读取 `~/.tokensave/quality_eval.json`：压缩后正确率、原始正确率、Δpp、题数与模型；未评测时显示 `—`（运行 `python3 evals/quality_eval.py --fresh` 生成）。文本信息保留率（`qualityScore`，启发式）只保留在 API 里供开发调试
 - 每 3 秒自动刷新，仅此而已
 
 详细的逐步 trace、span 原始 JSON、每步增大/减少、CSV 导出都只通过 API 提供（开发者用，不占页面）：
@@ -175,7 +175,7 @@ JSON API：
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/summary?project=all\|name` | 首页两个核心数字：savedTokens、qualityScore、质量统计 |
+| GET | `/api/summary?project=all\|name` | 首页两个核心数字：savedTokens、answerQuality（LLM 回答质量评测）及质量统计 |
 | GET | `/api/traces?project=all\|name&direction=saving\|increase&limit=100` | Trace 列表（含 signed savedTokens / qualityScore / mechanism / status） |
 | GET | `/api/traces/{traceId}` | 单条 trace 详情 + 每一步 span（attrs 原始数据） |
 | GET | `/api/traces.csv?project=all` | 导出全部 trace 明细（开发者分析用） |

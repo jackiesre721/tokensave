@@ -22,6 +22,7 @@ var ignoreDirs = map[string]bool{
 	"coverage": true, ".cache": true, ".turbo": true, ".parcel-cache": true, "bower_components": true,
 	".pytest_cache": true, ".mypy_cache": true, ".ruff_cache": true, ".tox": true, "site-packages": true,
 	"Pods": true, ".gradle": true, ".terraform": true, ".yarn": true, ".pnpm-store": true,
+	"evals": true,
 }
 
 // SyncStats summarizes a Sync run.

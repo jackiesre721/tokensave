@@ -270,6 +270,7 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		"sourcesChunks":          src.Chunks,
 		"recallEntries":          s.ST.RecallCount(),
 		"dbPath":                 s.DBPath,
+		"answerQuality":          loadAnswerQuality(),
 	})
 }
 
