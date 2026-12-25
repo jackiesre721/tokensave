@@ -275,8 +275,11 @@
       const activeTok = Number(s.activeContextTokens || 0);
       if (cumAvail && activeTok > 0) {
         activeWrap.hidden = false;
+        const ratePct = Math.max(0, Math.min(100, Number(s.savingRatePct || 0)));
         const pct = Math.max(0, Math.min(100, Number(s.cumulativeSavedPct || 0)));
-        $('active-fill').style.width = `${pct}%`;
+        // Bar shows compression effectiveness; percentage label shows how much
+        // of the post-activation context was saved.
+        $('active-fill').style.width = `${ratePct}%`;
         $('active-saved').textContent = fmt(s.estimatedCumulativeSavedTokens);
         $('active-pct').textContent = `${pct.toFixed(1)}%`;
         $('active-total').textContent = fmt(activeTok);

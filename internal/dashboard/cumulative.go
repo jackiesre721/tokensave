@@ -34,6 +34,7 @@ type cumulativeStats struct {
 	TotalTokens            int64   `json:"totalSessionTokens"`
 	ContextTokens          int64   `json:"totalContextTokens"`
 	ActiveContextTokens    int64   `json:"activeContextTokens"`
+	AddedContextTokens     int64   `json:"addedContextTokens"`
 	ActiveSince            string  `json:"activeSince"`
 	OutputTokens           int64   `json:"totalOutputTokens"`
 	SessionCostUSD         float64 `json:"sessionCostUsd"`
@@ -452,6 +453,62 @@ func opencodeActiveCostUSD(sessionID string, startMs int64) float64 {
 	return cost
 }
 
+// opencodeAddedContextTokens measures context that grew after tokensave was
+// enabled: the baseline context that already existed before activation is
+// excluded, and each compaction drop resets the baseline. This is the fair
+// denominator for "how much of the post-activation context did tokensave save".
+func opencodeAddedContextTokens(sessions []string, starts map[string]int64) int64 {
+	path := opencodeDBPath()
+	if _, err := os.Stat(path); err != nil || len(sessions) == 0 {
+		return 0
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(2000)")
+	if err != nil {
+		return 0
+	}
+	defer db.Close()
+	const q = `SELECT COALESCE(json_extract(data,'$.tokens.input'),0) +
+		COALESCE(json_extract(data,'$.tokens.cache.read'),0) +
+		COALESCE(json_extract(data,'$.tokens.cache.write'),0)
+		FROM session_message WHERE session_id=? AND type='assistant' AND time_created>=?
+		ORDER BY time_created`
+	var total int64
+	for _, sid := range sessions {
+		cut := starts[sid]
+		if cut <= 0 {
+			continue
+		}
+		rows, err := db.Query(q, sid, cut)
+		if err != nil {
+			continue
+		}
+		started := false
+		var base, prev int64
+		for rows.Next() {
+			var ctx int64
+			if rows.Scan(&ctx) != nil {
+				continue
+			}
+			if !started {
+				started = true
+				base, prev = ctx, ctx
+				continue
+			}
+			if ctx < prev*3/4 {
+				// Context was compacted: treat the remaining context as the
+				// pre-existing baseline again.
+				base = ctx
+			} else if ctx > base {
+				total += ctx - base
+				base = ctx
+			}
+			prev = ctx
+		}
+		rows.Close()
+	}
+	return total
+}
+
 func claudeActiveContextTokens(sessions []string, starts map[string]int64) int64 {
 	dir := claudeProjectsDir()
 	if _, err := os.Stat(dir); err != nil || len(sessions) == 0 {
@@ -579,6 +636,12 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 		res.ActiveSince = time.Unix(0, earliestNs).UTC().Format(time.RFC3339)
 	}
 	res.ActiveContextTokens = opencodeActiveContextTokens(allSessions, starts) + claudeActiveContextTokens(allSessions, starts)
+	res.AddedContextTokens = opencodeAddedContextTokens(allSessions, starts)
+	// Claude transcripts have no compaction marker; approximate added context
+	// as the post-start share of active context when OpenCode data is absent.
+	if res.AddedContextTokens == 0 && res.ActiveContextTokens > 0 {
+		res.AddedContextTokens = res.ActiveContextTokens
+	}
 
 	if len(traces) == 0 {
 		return res
@@ -648,8 +711,13 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	if res.OneShotTokens > 0 {
 		res.AverageMultiplier = round1(float64(res.EstimatedTotalTokens) / float64(res.OneShotTokens))
 	}
+	// "Would-be" context without tokensave during the enabled window is
+	// actual post-activation context plus the cumulative saved tokens, so the
+	// ratio consistently answers "what share of post-activation context was
+	// saved" (never above 100%).
 	if res.ActiveContextTokens > 0 {
-		res.CumulativeSavedPct = round1(float64(res.EstimatedTotalTokens) * 100 / float64(res.ActiveContextTokens))
+		would := float64(res.ActiveContextTokens + res.EstimatedTotalTokens)
+		res.CumulativeSavedPct = round1(float64(res.EstimatedTotalTokens) * 100 / would)
 	}
 	return res
 }

@@ -100,6 +100,7 @@ func TestCumulativeEstimate(t *testing.T) {
 		SessionCostUsd                 float64 `json:"sessionCostUsd"`
 		ActiveCostUsd                  float64 `json:"activeCostUsd"`
 		ActiveContextTokens            int64   `json:"activeContextTokens"`
+		AddedContextTokens             int64   `json:"addedContextTokens"`
 		ActiveSince                    string  `json:"activeSince"`
 		Cumulative                     struct {
 			Available       bool `json:"available"`
