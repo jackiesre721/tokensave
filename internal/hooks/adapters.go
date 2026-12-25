@@ -1,0 +1,202 @@
+package hooks
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"tokensave/internal/store"
+)
+
+// extractText pulls the human-readable output text out of the various shapes
+// hosts use for tool responses.
+func extractText(v any) string {
+	switch t := v.(type) {
+	case string:
+		return t
+	case []any:
+		var parts []string
+		for _, x := range t {
+			if s := extractText(x); s != "" {
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, "\n")
+	case map[string]any:
+		for _, k := range []string{"output", "stdout", "content", "text", "result", "body"} {
+			if x, ok := t[k]; ok {
+				if s := extractText(x); s != "" {
+					if k == "stdout" {
+						if e, ok := t["stderr"]; ok {
+							if es := extractText(e); es != "" {
+								s += "\n" + es
+							}
+						}
+					}
+					return s
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func absRoot(dir string) string {
+	if dir == "" {
+		dir, _ = os.Getwd()
+	}
+	if a, err := filepath.Abs(dir); err == nil {
+		return a
+	}
+	return dir
+}
+
+// ProjectName returns the project name for a directory (walking up to the
+// nearest repository marker).
+func ProjectName(dir string) string { return projectName(absRoot(dir)) }
+
+func projectName(root string) string {
+	// Walk up looking for a project marker, so session-level dirs map to the
+	// repo root.
+	d := root
+	for i := 0; i < 6; i++ {
+		for _, marker := range []string{".git", "go.mod", "package.json", "Cargo.toml", "pyproject.toml"} {
+			if _, err := os.Stat(filepath.Join(d, marker)); err == nil {
+				return filepath.Base(d)
+			}
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	return filepath.Base(root)
+}
+
+// OpenCodeHook handles the stdin JSON of `tokensave hook opencode <event>` and
+// returns the stdout JSON (empty string = no output).
+func OpenCodeHook(st *store.Store, event string, raw []byte) string {
+	var in struct {
+		Event     string         `json:"event"`
+		Tool      string         `json:"tool"`
+		Session   string         `json:"session"`
+		CallID    string         `json:"callID"`
+		Args      map[string]any `json:"args"`
+		Output    any            `json:"output"`
+		Agent     string         `json:"agent"`
+		Directory string         `json:"directory"`
+	}
+	_ = json.Unmarshal(raw, &in)
+	if event == "" {
+		event = in.Event
+	}
+	root := absRoot(in.Directory)
+	hc := BatchContext{
+		Project: projectName(root), Root: root, Agent: "opencode", Session: in.Session,
+		Tool: in.Tool, CallID: in.CallID, Args: in.Args, Event: event,
+	}
+	var out any
+	switch event {
+	case "before":
+		out = HandleBefore(st, hc)
+	case "after":
+		hc.Text = extractText(in.Output)
+		if hc.Text == "" {
+			return ""
+		}
+		out = HandleAfter(st, hc)
+	case "system":
+		out = map[string]any{"text": SystemPrompt()}
+	default:
+		return ""
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return `{"action":"allow"}`
+	}
+	return string(b)
+}
+
+// ClaudeHook handles the stdin JSON of `tokensave hook claude <event>` and
+// returns stdout JSON (empty string = no output / allow).
+func ClaudeHook(st *store.Store, event string, raw []byte) string {
+	var in struct {
+		HookEventName string         `json:"hook_event_name"`
+		ToolName      string         `json:"tool_name"`
+		ToolInput     map[string]any `json:"tool_input"`
+		ToolResponse  any            `json:"tool_response"`
+		SessionID     string         `json:"session_id"`
+		Cwd           string         `json:"cwd"`
+	}
+	_ = json.Unmarshal(raw, &in)
+	if event == "" {
+		event = in.HookEventName
+	}
+	root := absRoot(in.Cwd)
+	hc := BatchContext{
+		Project: projectName(root), Root: root, Agent: "claude-code", Session: in.SessionID,
+		Tool: in.ToolName, Args: in.ToolInput, Event: event,
+	}
+	switch strings.ToLower(event) {
+	case "pretooluse", "before":
+		res := HandleBefore(st, hc)
+		switch res["action"] {
+		case "rewrite":
+			out := map[string]any{
+				"hookSpecificOutput": map[string]any{
+					"hookEventName":            "PreToolUse",
+					"permissionDecision":       "allow",
+					"permissionDecisionReason": res["reason"],
+					"updatedInput":             res["args"],
+				},
+			}
+			b, _ := json.Marshal(out)
+			return string(b)
+		case "deny":
+			out := map[string]any{
+				"hookSpecificOutput": map[string]any{
+					"hookEventName":            "PreToolUse",
+					"permissionDecision":       "deny",
+					"permissionDecisionReason": res["reason"],
+				},
+			}
+			b, _ := json.Marshal(out)
+			return string(b)
+		}
+		return ""
+	case "posttooluse", "after":
+		hc.Text = extractText(in.ToolResponse)
+		if hc.Text == "" {
+			return ""
+		}
+		res := HandleAfter(st, hc)
+		ctx, _ := res["context"].(string)
+		if ctx == "" {
+			return ""
+		}
+		out := map[string]any{
+			"hookSpecificOutput": map[string]any{
+				"hookEventName":     "PostToolUse",
+				"additionalContext": ctx,
+			},
+		}
+		b, _ := json.Marshal(out)
+		return string(b)
+	case "sessionstart":
+		out := map[string]any{
+			"hookSpecificOutput": map[string]any{
+				"hookEventName":     "SessionStart",
+				"additionalContext": SystemPrompt(),
+			},
+		}
+		b, _ := json.Marshal(out)
+		return string(b)
+	}
+	return ""
+}
+
+// DebugString is a small helper for CLI diagnostics.
+func DebugString(v any) string { return fmt.Sprintf("%v", v) }
