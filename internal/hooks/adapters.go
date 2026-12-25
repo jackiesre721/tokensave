@@ -91,6 +91,7 @@ func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 		Output    any            `json:"output"`
 		Agent     string         `json:"agent"`
 		Directory string         `json:"directory"`
+		Items     []ContextItem  `json:"items"`
 	}
 	_ = json.Unmarshal(raw, &in)
 	if event == "" {
@@ -115,6 +116,8 @@ func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 			return ""
 		}
 		out = HandleAfter(st, hc)
+	case "context":
+		out = HandleContext(st, ContextRequest{Session: in.Session, Directory: in.Directory, Agent: in.Agent, Items: in.Items})
 	case "system":
 		out = map[string]any{"text": SystemPrompt()}
 	default:

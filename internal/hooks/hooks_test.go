@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -165,5 +166,55 @@ func TestExecuteToolOutputIsCompressed(t *testing.T) {
 	ctx, _ := out["context"].(string)
 	if len(ctx) >= len(bigOut) || !strings.Contains(ctx, "more: ts_search") {
 		t.Fatalf("unexpected execute context: %d bytes of %d", len(ctx), len(bigOut))
+	}
+}
+
+func TestHandleContextCompressesHistoricalOutputsOnce(t *testing.T) {
+	st := testStore(t)
+	lines := make([]string, 0, 160)
+	for i := 0; i < 160; i++ {
+		lines = append(lines, fmt.Sprintf("item_%d: const value_%d = compute_%d(%d) // unique %d", i, i, i*3, i, i*7))
+	}
+	big := strings.Join(lines, "\n")
+	req := ContextRequest{
+		Session: "s1", Directory: t.TempDir(), Agent: "opencode",
+		Items: []ContextItem{
+			{ID: "call_1", Tool: "shell", Text: big, Label: "cat report.txt"},
+			{ID: "call_2", Tool: "read", Text: "tiny output", Label: "read x"},
+		},
+	}
+	res := HandleContext(st, req)
+	items, _ := res["items"].(map[string]any)
+	got, _ := items["call_1"].(map[string]any)
+	action, _ := got["action"].(string)
+	out, _ := got["output"].(string)
+	if action != "replace" || len(out) >= len(big) || !strings.Contains(out, "ts_search") {
+		t.Fatalf("expected compressed replacement, got action=%q len=%d", action, len(out))
+	}
+	if _, ok := items["call_2"]; ok {
+		t.Fatalf("small output should be skipped")
+	}
+	var nSources, nEvents, nSpans int
+	st.DB.QueryRow(`SELECT COUNT(*) FROM sources`).Scan(&nSources)
+	st.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind='index'`).Scan(&nEvents)
+	st.DB.QueryRow(`SELECT COUNT(*) FROM trace_spans WHERE name='hook.after' AND json_extract(attrs,'$.context_compress')=1`).Scan(&nSpans)
+	if nSources != 1 || nEvents != 1 || nSpans != 1 {
+		t.Fatalf("expected 1 source/event/span, got %d/%d/%d", nSources, nEvents, nSpans)
+	}
+	// Second pass (plugin restart) reuses the source and does not double count.
+	res2 := HandleContext(st, req)
+	items2, _ := res2["items"].(map[string]any)
+	if _, ok := items2["call_1"]; !ok {
+		t.Fatalf("second pass should still return replacement")
+	}
+	st.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind='index'`).Scan(&nEvents)
+	st.DB.QueryRow(`SELECT COUNT(*) FROM trace_spans WHERE name='hook.after' AND json_extract(attrs,'$.context_compress')=1`).Scan(&nSpans)
+	if nEvents != 1 || nSpans != 1 {
+		t.Fatalf("second pass duplicated event/span: %d/%d", nEvents, nSpans)
+	}
+	var saved int
+	st.DB.QueryRow(`SELECT CAST(json_extract(attrs,'$.saved_tokens') AS INTEGER) FROM trace_spans WHERE name='hook.after' LIMIT 1`).Scan(&saved)
+	if saved <= 0 {
+		t.Fatalf("expected positive saved tokens, got %d", saved)
 	}
 }

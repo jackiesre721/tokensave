@@ -90,6 +90,81 @@ function projectDir(ctx) {
   }
 }
 
+function ctxResultText(c) {
+  const r = c && c.result
+  if (!r || typeof r !== "object") return ""
+  if (typeof r.value === "string") return r.value
+  if (typeof r.content === "string") return r.content
+  if (Array.isArray(r.content)) {
+    const t = r.content.filter((p) => p && p.type === "text" && typeof p.text === "string").map((p) => p.text).join("\n")
+    if (t) return t
+  }
+  return ""
+}
+
+function ctxSetResult(c, out) {
+  const r = c && c.result
+  if (!r || typeof r !== "object") return false
+  if (typeof r.value === "string") { r.value = out; return true }
+  if (typeof r.content === "string") { r.content = out; return true }
+  if (Array.isArray(r.content)) { r.content = [{ type: "text", text: out }]; return true }
+  return false
+}
+
+const CTX_CACHE = new Map()
+
+function compressContext(e, base) {
+  try {
+    if (!e || !Array.isArray(e.messages)) return
+    const calls = new Map()
+    for (const m of e.messages) {
+      const parts = m && Array.isArray(m.content) ? m.content : []
+      for (const c of parts) {
+        if (c && c.type === "tool-call" && c.id) calls.set(c.id, c)
+      }
+    }
+    const todo = []
+    const slots = []
+    let n = 0
+    for (const m of e.messages) {
+      const parts = m && Array.isArray(m.content) ? m.content : []
+      for (const c of parts) {
+        if (!c || c.type !== "tool-result") continue
+        const txt = ctxResultText(c)
+        if (!txt || txt.length < 1000) continue
+        if (txt.indexOf("[tokensave] output indexed as source") >= 0 || txt.indexOf("[tokensave] output compressed (source") >= 0) continue
+        const rawId = c.id || c.toolCallId || (m.id || "msg") + ":" + n
+        n++
+        const key = String(rawId) + ":" + txt.length
+        if (CTX_CACHE.has(key)) {
+          const cached = CTX_CACHE.get(key)
+          if (cached) ctxSetResult(c, cached)
+          continue
+        }
+        const call = calls.get(c.id) || {}
+        const inp = call.input && typeof call.input === "object" ? call.input : {}
+        const label = inp.command || inp.path || inp.filePath || inp.url || c.name || "output"
+        todo.push({ id: String(rawId), tool: c.name || "tool", text: txt, label: String(label) })
+        slots.push({ c: c, key: key, id: String(rawId) })
+        CTX_CACHE.set(key, null)
+      }
+    }
+    if (!todo.length) return
+    const res = runHook("context", {
+      event: "context", session: e.sessionID, agent: e.agent || "opencode",
+      directory: base, items: todo,
+    })
+    const gotItems = res && res.items ? res.items : {}
+    for (const s of slots) {
+      const got = gotItems[s.id]
+      if (got && typeof got.output === "string") {
+        CTX_CACHE.set(s.key, got.output)
+        ctxSetResult(s.c, got.output)
+      }
+    }
+  } catch (err) {}
+}
+
 const TokensaveOpenCodePlugin = {
   id: "tokensave",
 
@@ -128,7 +203,7 @@ const TokensaveOpenCodePlugin = {
           if ("output" in e.result && e.result.output !== undefined) e.result.output = res.output
         }
       })
-      await ctx?.session?.hook?.("context", (e) => { injectSystem(e) })
+      await ctx?.session?.hook?.("context", (e) => { injectSystem(e); compressContext(e, base) })
       await ctx?.session?.hook?.("compaction", (e) => { injectSystem(e) })
     } catch {
       // hooks are best-effort

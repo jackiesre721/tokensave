@@ -208,6 +208,8 @@ tokensave serve --open      # http://127.0.0.1:7788
 
 详细的逐步 trace、span 原始 JSON、每步增大/减少、CSV 导出都只通过 API 提供（开发者用，不占页面）：
 
+OpenCode 的 `context` hook 还会在每次请求前压缩**历史里尚未压缩的大工具输出**（包括 tokensave 开启前留下的），索引到 sources 供 `ts_search` 取回，并记为 `context_compress` 的 `hook.after` trace；持久化会话记录不变。历史输出只压缩一次并缓存，重复请求不再调用 Go 进程。
+
 一次性节省只算“这次工具输出少返回了多少字节”；同一段被压缩的输出会在该会话之后的每一次 LLM 请求里继续少发送，因此面板另给出**估算累计节省**：`estimatedCumulativeSavedTokens = Σ 每条 trace 的 savedTokens × 该会话其后仍发送上下文的 assistant 请求数`。请求时间戳读取本机 OpenCode `opencode.db` 的 `session_message`（type=assistant）和 Claude Code `~/.claude/projects/*/<session>.jsonl` 的 assistant 记录（按 request/message id 去重）；匹配不到请求记录的会话按 1 倍计。这是“少发送的上下文 token”估算，不区分缓存读写价格，也未扣除上下文压缩/截断。 面板同时给出这些会话的**总 Token**（`totalTokens = 输入 + 缓存读写 + 输出 + 推理`，单列 `totalContextTokens` 为输入侧之和，`activeSince` 为该项目首个 trace 的生效时间，`activeContextTokens` 为各会话从首次 trace 之后开始计算的输入侧上下文（与节省的有效窗口一致），`cumulativeSavedPct = 估算累计节省 / activeContextTokens`），用于对照节省占比；OpenCode 取自 `session_v2` 的聚合列，Claude Code 取自 transcript 中 assistant 的 `message.usage`（按 request/message id 去重）。
 
 JSON API：
