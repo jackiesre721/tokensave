@@ -177,8 +177,8 @@
           </div>
           <div class="bar"><i id="bar"></i></div>
           <div class="bar-legend">
-            <span>已减少 <b id="saved-bytes">—</b></span>
-            <span>处理原始输出 <b id="raw-bytes">—</b></span>
+            <span>单次已减少 <b id="saved-bytes">—</b></span>
+            <span>单次处理原始输出 <b id="raw-bytes">—</b></span>
           </div>
           <div class="cum-line" id="cum-line" hidden></div>
         </div>
@@ -291,7 +291,12 @@
         flow.appendChild(document.createTextNode(' → '));
         flow.appendChild(el('b', '', bytes(out)));
         det.appendChild(flow);
-        det.appendChild(el('span', '', `省 ${fmt(st.savedTokens || 0)} tok · ${bytes(saved)}`));
+        const cumTok = Number(st.cumulativeSavedTokens || 0);
+        if (cumTok > 0) {
+          det.appendChild(el('span', '', `累计省 ${fmt(cumTok)} tok（单次 ${fmt(st.savedTokens || 0)}）`));
+        } else {
+          det.appendChild(el('span', '', `省 ${fmt(st.savedTokens || 0)} tok · ${bytes(saved)}`));
+        }
       } else if (events > 0) {
         det.appendChild(el('span', '', `拦截 ${fmt(events)} 次 · 无原始字节基线`));
       } else {

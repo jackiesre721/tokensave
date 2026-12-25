@@ -335,6 +335,12 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	// LLM request of its session, so cumulative context savings are much larger
 	// than the one-shot tool-output delta shown in savedTokens.
 	cum := s.cumulativeForProject(project)
+	// Show cumulative estimates on the channels too so their sum equals the
+	// headline cumulative number.
+	if len(breakdown) >= 2 {
+		breakdown[0]["cumulativeSavedTokens"] = cum.FilterCumulativeTokens
+		breakdown[1]["cumulativeSavedTokens"] = cum.HookCumulativeTokens
+	}
 	// Monitoring scope is global: every OpenCode project and every Claude Code
 	// session writes into the same local database.
 	projects := []string{}

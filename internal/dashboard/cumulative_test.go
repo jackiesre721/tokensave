@@ -90,6 +90,10 @@ func TestCumulativeEstimate(t *testing.T) {
 			MatchedSessions int  `json:"matchedSessions"`
 			TotalSessions   int  `json:"totalSessions"`
 		} `json:"cumulative"`
+		Breakdown []struct {
+			Stage                 string `json:"stage"`
+			CumulativeSavedTokens int64  `json:"cumulativeSavedTokens"`
+		} `json:"breakdown"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&sum); err != nil {
 		t.Fatal(err)
@@ -102,5 +106,15 @@ func TestCumulativeEstimate(t *testing.T) {
 	}
 	if sum.CumulativeMultiplier != 2.9 {
 		t.Fatalf("multiplier = %v, want 2.9", sum.CumulativeMultiplier)
+	}
+	var chanCum int64
+	for _, b := range sum.Breakdown {
+		chanCum += b.CumulativeSavedTokens
+		if b.Stage == "hook" && b.CumulativeSavedTokens != 9400 {
+			t.Fatalf("hook channel cumulative = %d, want 9400", b.CumulativeSavedTokens)
+		}
+	}
+	if chanCum != sum.EstimatedCumulativeSavedTokens {
+		t.Fatalf("channel cumulative sum %d != headline %d", chanCum, sum.EstimatedCumulativeSavedTokens)
 	}
 }

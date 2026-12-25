@@ -25,15 +25,17 @@ import (
 // request data we fall back to a multiplier of 1 (the one-shot saving) so the
 // estimate never invents savings.
 type cumulativeStats struct {
-	Available            bool    `json:"available"`
-	OneShotTokens        int64   `json:"oneShotTraceTokens"`
-	EstimatedTotalTokens int64   `json:"estimatedTotalTokens"`
-	AverageMultiplier    float64 `json:"averageMultiplier"`
-	MatchedSessions      int     `json:"matchedSessions"`
-	TotalSessions        int     `json:"totalSessions"`
-	RequestsAnalyzed     int     `json:"requestsAnalyzed"`
-	Source               string  `json:"source"`
-	Note                 string  `json:"note"`
+	Available              bool    `json:"available"`
+	OneShotTokens          int64   `json:"oneShotTraceTokens"`
+	EstimatedTotalTokens   int64   `json:"estimatedTotalTokens"`
+	FilterCumulativeTokens int64   `json:"filterCumulativeTokens"`
+	HookCumulativeTokens   int64   `json:"hookCumulativeTokens"`
+	AverageMultiplier      float64 `json:"averageMultiplier"`
+	MatchedSessions        int     `json:"matchedSessions"`
+	TotalSessions          int     `json:"totalSessions"`
+	RequestsAnalyzed       int     `json:"requestsAnalyzed"`
+	Source                 string  `json:"source"`
+	Note                   string  `json:"note"`
 }
 
 func opencodeDBPath() string {
@@ -53,9 +55,10 @@ func claudeProjectsDir() string {
 }
 
 type savedTrace struct {
-	session string
-	endMs   int64
-	tokens  int64
+	session   string
+	endMs     int64
+	filterTok int64
+	hookTok   int64
 }
 
 // loadSavedTraces returns one-shot saved tokens per trace that actually saved
@@ -93,7 +96,8 @@ func (s *Server) loadSavedTraces(project string) []savedTrace {
 		return nil
 	}
 	defer spRows.Close()
-	savedBytes := map[string]int{}
+	filterBytes := map[string]int{}
+	hookBytes := map[string]int{}
 	for spRows.Next() {
 		var tid, name, attrsRaw string
 		if spRows.Scan(&tid, &name, &attrsRaw) != nil {
@@ -106,19 +110,25 @@ func (s *Server) loadSavedTraces(project string) []savedTrace {
 		_ = json.Unmarshal([]byte(attrsRaw), &attrs)
 		switch name {
 		case "filter.run":
-			savedBytes[tid] += attrInt(attrs, "raw_bytes") - attrInt(attrs, "output_bytes")
+			filterBytes[tid] += attrInt(attrs, "raw_bytes") - attrInt(attrs, "output_bytes")
 		case "hook.after":
-			savedBytes[tid] += attrInt(attrs, "input_bytes") - attrInt(attrs, "returned_bytes")
+			hookBytes[tid] += attrInt(attrs, "input_bytes") - attrInt(attrs, "returned_bytes")
 		}
 	}
-	out := make([]savedTrace, 0, len(savedBytes))
-	for tid, sb := range savedBytes {
-		tok := int64(sb / 4)
-		if tok <= 0 {
+	out := make([]savedTrace, 0, len(filterBytes)+len(hookBytes))
+	for tid, inf := range byID {
+		ft := int64(filterBytes[tid] / 4)
+		ht := int64(hookBytes[tid] / 4)
+		if ft < 0 {
+			ft = 0
+		}
+		if ht < 0 {
+			ht = 0
+		}
+		if ft == 0 && ht == 0 {
 			continue
 		}
-		inf := byID[tid]
-		out = append(out, savedTrace{session: inf.session, endMs: inf.ns / 1_000_000, tokens: tok})
+		out = append(out, savedTrace{session: inf.session, endMs: inf.ns / 1_000_000, filterTok: ft, hookTok: ht})
 	}
 	return out
 }
@@ -255,7 +265,7 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	}
 	sessSet := map[string]bool{}
 	for _, tr := range traces {
-		res.OneShotTokens += tr.tokens
+		res.OneShotTokens += tr.filterTok + tr.hookTok
 		if tr.session != "" {
 			sessSet[tr.session] = true
 		}
@@ -295,7 +305,9 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 				mult = rem
 			}
 		}
-		res.EstimatedTotalTokens += tr.tokens * mult
+		res.FilterCumulativeTokens += tr.filterTok * mult
+		res.HookCumulativeTokens += tr.hookTok * mult
+		res.EstimatedTotalTokens += (tr.filterTok + tr.hookTok) * mult
 	}
 	res.Available = res.MatchedSessions > 0
 	if res.OneShotTokens > 0 {
