@@ -71,12 +71,10 @@
   .rate-box b{display:inline-flex;align-items:center;padding:6px 13px;border-radius:10px;background:var(--surface);border:1px solid var(--border);color:var(--text);font:650 19px var(--mono);font-variant-numeric:tabular-nums}
   .bar{margin-top:22px;height:8px;border-radius:99px;background:var(--surface);overflow:hidden}
   .bar>i{display:block;height:100%;width:0;border-radius:99px;background:var(--blue);transition:width .7s cubic-bezier(.22,1,.36,1)}
-  .bar-legend{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:var(--muted);font-size:11.5px;flex-wrap:wrap}
-  .bar-legend b{color:var(--text-2);font-family:var(--mono);font-weight:500}
-  .num-strip{margin-top:10px;display:flex;flex-wrap:wrap;gap:5px 16px;color:var(--muted);font-size:11.5px}
-  .num-strip span{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
-  .num-strip small{font:11px var(--sans);color:var(--dim)}
-  .num-strip b{color:var(--text-2);font-family:var(--mono);font-weight:500}
+  .total-line{margin-top:14px;color:var(--muted);font-size:12.5px}
+  .total-line b{color:var(--text-2);font-family:var(--mono);font-weight:500}
+  .save-note{margin-top:14px;color:var(--dim);font-size:11.5px;font-family:var(--mono)}
+  .save-note b{color:var(--muted);font-weight:500}
   .channels{margin-top:20px;display:flex;flex-direction:column;gap:10px}
   .more-btn{align-self:flex-start;margin-top:2px;padding:5px 11px;border-radius:8px;border:1px solid var(--border-soft);background:var(--surface);color:var(--muted);font:11.5px var(--sans);cursor:pointer;transition:border-color .15s,color .15s}
   .more-btn:hover{border-color:var(--border);color:var(--text)}
@@ -175,16 +173,12 @@
         <div class="save-body">
           <div class="big-line">
             <div class="big" id="saved">—</div>
-            <div class="rate-box"><small>单次压缩节省率</small><b id="saved-rate">—</b></div>
+            <div class="rate-box"><small>单次压缩率</small><b id="saved-rate">—</b></div>
           </div>
-          <div class="bar"><i id="bar"></i></div>
-          <div class="bar-legend">
-            <span>单次已减少 <b id="saved-bytes">—</b></span>
-            <span>单次处理原始输出 <b id="raw-bytes">—</b></span>
-          </div>
-          <div class="num-strip" id="num-strip" hidden></div>
+          <div class="total-line" id="total-line" hidden></div>
         </div>
         <div class="channels" id="channels"></div>
+        <div class="save-note" id="save-note" hidden></div>
       </article>
 
       <article class="card quality">
@@ -256,66 +250,62 @@
     $('saved').innerHTML = `${headlineText}<small>tokens</small>`;
     const rate = Math.max(0, Math.min(100, Number(s.savingRatePct || 0)));
     $('saved-rate').textContent = `${rate.toFixed(1)}%`;
-    $('bar').style.width = `${rate}%`;
-    $('saved-bytes').textContent = bytes(s.savedBytes);
-    $('raw-bytes').textContent = bytes(s.rawBytesProcessed);
-    const stripEl = $('num-strip');
-    if (stripEl) {
-      const items = [];
-      const add = (label, val) => items.push(`<span><small>${label}</small><b>${val}</b></span>`);
-      add('单次处理', `${fmt(Math.round(Number(s.rawBytesProcessed || 0) / 4))} tok`);
-      add('单次节省', `${fmt(s.savedTokens)} tok`);
-      if (cumAvail) add('累计', `${fmt(s.estimatedCumulativeSavedTokens)} tok`);
-      if (cumAvail) add('重发', `×${Number(s.cumulativeMultiplier || 1).toFixed(1)}`);
-      if (Number(s.totalTokens || 0) > 0) {
-        add('会话总 Token', fmt(s.totalTokens));
-        if (cumAvail) add('占上下文', `${Number(s.cumulativeSavedPct || 0).toFixed(1)}%`);
+    const totalEl = $('total-line');
+    if (totalEl) {
+      const totalTok = Number(s.totalTokens || 0);
+      if (totalTok > 0) {
+        totalEl.hidden = false;
+        totalEl.innerHTML = `会话总 Token <b>${fmt(totalTok)}</b>` + (cumAvail ? ` · 累计节省占 <b>${Number(s.cumulativeSavedPct || 0).toFixed(1)}%</b>` : '');
+      } else {
+        totalEl.hidden = true;
       }
-      stripEl.innerHTML = items.join('');
-      stripEl.hidden = items.length === 0;
+    }
+    const noteEl = $('save-note');
+    if (noteEl) {
+      if (cumAvail) {
+        noteEl.hidden = false;
+        noteEl.innerHTML = `单次输出节省 <b>${fmt(s.savedTokens)}</b> tok · 平均重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>`;
+      } else {
+        noteEl.hidden = true;
+      }
     }
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
+    const valOf = st => cumAvail ? Number(st.cumulativeSavedTokens || 0) : Number(st.savedTokens || 0);
+    const active = bd.filter(x => (Number(x.events) || 0) > 0 || (Number(x.rawBytes) || 0) > 0);
+    const activeVal = active.reduce((a, st) => a + Math.max(0, valOf(st)), 0);
     const ch = $('channels');
     ch.innerHTML = '';
     const renderChannel = (st, idx) => {
       const events = Number(st.events || 0);
       const raw = Number(st.rawBytes || 0);
-      const out = Number(st.outputBytes || 0);
-      const saved = Number(st.savedBytes || 0);
       const rateP = Number(st.ratePct || 0);
+      const val = Math.max(0, valOf(st));
+      const share = activeVal > 0 && raw > 0 ? val * 100 / activeVal : 0;
       const row = el('div', 'channel');
       if (!events) row.style.opacity = '.55';
       const top = el('div', 'ch-top');
       const name = el('span', 'ch-name', st.label || st.stage || '—');
       name.appendChild(el('small', '', `${fmt(events)} 次`));
       top.appendChild(name);
-      top.appendChild(el('span', 'ch-pct', raw > 0 ? `省 ${rateP.toFixed(1)}%` : (events ? '已拦截' : '未触发')));
+      top.appendChild(el('span', 'ch-pct', raw > 0 && events ? `${fmt(val)} tok` : (events ? '已拦截' : '未触发')));
       row.appendChild(top);
       const det = el('div', 'ch-detail');
-      if (raw > 0) {
-        const flow = el('span');
-        flow.appendChild(el('b', '', bytes(raw)));
-        flow.appendChild(document.createTextNode(' → '));
-        flow.appendChild(el('b', '', bytes(out)));
-        det.appendChild(flow);
-        const totalTok = Number(st.totalTokens || Math.round(raw / 4));
-        const cumTok = Number(st.cumulativeSavedTokens || 0);
-        const tokText = `总 ${fmt(totalTok)} tok · 省 ${fmt(st.savedTokens || 0)} tok` + (cumTok > 0 ? ` · 累计 ${fmt(cumTok)} tok` : '');
-        det.appendChild(el('span', '', tokText));
+      if (raw > 0 && events) {
+        det.appendChild(el('span', '', `占累计 ${share.toFixed(1)}%`));
+        det.appendChild(el('span', '', `压缩率 ${rateP.toFixed(1)}%`));
       } else if (events > 0) {
-        det.appendChild(el('span', '', `拦截 ${fmt(events)} 次 · 无原始字节基线`));
+        det.appendChild(el('span', '', `拦截 ${fmt(events)} 次`));
       } else {
         det.appendChild(el('span', '', '暂无使用记录'));
       }
       row.appendChild(det);
       const bar = el('div', 'ch-bar' + (idx % 2 ? ' hook' : ''));
       const fill = el('i');
-      fill.style.width = raw > 0 ? `${Math.max(0, Math.min(100, rateP))}%` : '0%';
-      if (raw <= 0) fill.style.background = 'transparent';
+      fill.style.width = raw > 0 && events ? `${Math.max(0, Math.min(100, share))}%` : '0%';
+      if (raw <= 0 || !events) fill.style.background = 'transparent';
       bar.appendChild(fill); row.appendChild(bar);
       ch.appendChild(row);
     };
-    const active = bd.filter(x => (Number(x.events) || 0) > 0 || (Number(x.rawBytes) || 0) > 0);
     const idle = bd.filter(x => !active.includes(x));
     active.forEach((st, i) => renderChannel(st, i));
     if (idle.length) {
