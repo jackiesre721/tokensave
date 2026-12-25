@@ -123,8 +123,13 @@ func TestAdapters(t *testing.T) {
 	// PostToolUse large output
 	bigOut := strings.Repeat("some long output line here\n", 500)
 	clPost := ClaudeHook(st, "PostToolUse", []byte(`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"x"},"tool_response":{"stdout":"`+strings.ReplaceAll(bigOut, "\n", `\n`)+`"},"session_id":"s1","cwd":"`+dir+`"}`))
-	if !strings.Contains(clPost, "additionalContext") || !strings.Contains(clPost, "output indexed as source") {
-		t.Fatalf("claude post: %s", clPost[:min(len(clPost), 300)])
+	if clPost != "" {
+		t.Fatalf("claude post must not add additionalContext (original output is kept), got: %s", clPost[:min(len(clPost), 300)])
+	}
+	// Indexing still happened silently so ts_search can find the output.
+	var n int
+	if err := st.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind='index'`).Scan(&n); err != nil || n == 0 {
+		t.Fatalf("claude post should index output, events=%d err=%v", n, err)
 	}
 	// SessionStart
 	if ss := ClaudeHook(st, "SessionStart", []byte(`{"hook_event_name":"SessionStart","session_id":"s1","cwd":"`+dir+`"}`)); !strings.Contains(ss, "additionalContext") {

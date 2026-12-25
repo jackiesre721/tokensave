@@ -24,7 +24,7 @@ const (
 	// offset/limit is denied in favour of indexed access.
 	ReadDenyBytes = 16384
 	// PostIndexBytes is the size above which a tool output is chunk-indexed.
-	PostIndexBytes = 4096
+	PostIndexBytes = 3072
 	// PostInlineBudget is the byte budget of intent-selected chunks shown inline.
 	PostInlineBudget = 8000
 )
@@ -197,11 +197,11 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	// compressed instead of passing through untouched because the default
 	// budget is larger than the original.
 	inlineBudget := PostInlineBudget
-	if target := len(text) * 2 / 5; target < inlineBudget {
+	if target := len(text) / 2; target < inlineBudget {
 		inlineBudget = target
 	}
-	if inlineBudget < 1000 {
-		inlineBudget = 1000
+	if inlineBudget < 1200 {
+		inlineBudget = 1200
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "[tokensave] output indexed as source %s · %d bytes · %d chunks\n", sid, src.Bytes, src.Chunks)

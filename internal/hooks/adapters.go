@@ -221,19 +221,11 @@ func ClaudeHook(st *store.Store, event string, raw []byte) string {
 		if hc.Text == "" {
 			return ""
 		}
-		res := HandleAfter(st, hc)
-		ctx, _ := res["context"].(string)
-		if ctx == "" {
-			return ""
-		}
-		out := map[string]any{
-			"hookSpecificOutput": map[string]any{
-				"hookEventName":     "PostToolUse",
-				"additionalContext": ctx,
-			},
-		}
-		b, _ := json.Marshal(out)
-		return string(b)
+		// Claude Code PostToolUse cannot replace the tool output; returning a
+		// digest as additionalContext would keep the original output and add
+		// more tokens on top. Index silently so ts_search still works for free.
+		_ = HandleAfter(st, hc)
+		return ""
 	case "sessionstart":
 		out := map[string]any{
 			"hookSpecificOutput": map[string]any{
