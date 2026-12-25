@@ -206,7 +206,7 @@
     </section>
 
     <footer>
-      <div class="foot-left"><span>每 3 秒自动刷新</span><i></i><span>数据仅保存在本机 <b style="font-family:var(--mono);font-weight:500">~/.tokensave</b></span><i></i><span>评测集 20 题 · 同模型对比</span></div>
+      <div class="foot-left"><span>全局监控 · 所有 OpenCode 项目 + Claude Code</span><i></i><span id="scope-projects">—</span><i></i><span>每 3 秒自动刷新</span><i></i><span>数据仅保存在本机 <b style="font-family:var(--mono);font-weight:500">~/.tokensave</b></span></div>
       <a href="/api/summary?project=all" target="_blank" rel="noreferrer">API /api/summary</a>
     </footer>
   </main>
@@ -315,6 +315,11 @@
       delta.textContent = '未评测'; delta.className = 'delta-pill warn';
       $('raw-acc').textContent = '—'; $('comp-acc').textContent = '—';
       $('quality-sub').innerHTML = '尚未运行回答质量评测，请执行 <code style="font-family:var(--mono)">python3 evals/quality_eval.py --fresh</code>';
+    }
+    const sc = s.scope || {};
+    if (sc.projectCount !== undefined) {
+      const names = Array.isArray(sc.projects) ? sc.projects.slice(0, 4).join(' / ') : '';
+      $('scope-projects').textContent = `覆盖 ${fmt(sc.projectCount)} 个项目${names ? '（' + names + (sc.projectCount > 4 ? '…' : '') + '）' : ''}`;
     }
     $('stamp').textContent = 'updated ' + new Date(s.generatedAt).toLocaleTimeString();
   }

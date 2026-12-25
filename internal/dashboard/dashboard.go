@@ -331,8 +331,36 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	for _, b := range breakdown[2:] {
 		totalSavedTokens += attrInt(b, "savedTokens")
 	}
+	// Monitoring scope is global: every OpenCode project and every Claude Code
+	// session writes into the same local database.
+	projects := []string{}
+	agents := []string{}
+	if rows, err := s.ST.DB.Query(`SELECT DISTINCT project FROM traces WHERE project<>'' UNION SELECT DISTINCT project FROM events WHERE project<>'' UNION SELECT DISTINCT project FROM history WHERE project<>'' ORDER BY 1`); err == nil {
+		for rows.Next() {
+			var v string
+			if rows.Scan(&v) == nil && v != "" {
+				projects = append(projects, v)
+			}
+		}
+		rows.Close()
+	}
+	if rows, err := s.ST.DB.Query(`SELECT DISTINCT agent FROM traces WHERE agent<>'' UNION SELECT DISTINCT agent FROM events WHERE agent<>'' ORDER BY 1`); err == nil {
+		for rows.Next() {
+			var v string
+			if rows.Scan(&v) == nil && v != "" {
+				agents = append(agents, v)
+			}
+		}
+		rows.Close()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"project":           label,
+		"project": label,
+		"scope": map[string]any{
+			"global":       project == "",
+			"projects":     projects,
+			"projectCount": len(projects),
+			"agents":       agents,
+		},
 		"generatedAt":       time.Now().UTC().Format(time.RFC3339),
 		"savedTokens":       totalSavedTokens,
 		"savedBytes":        savedBytes,
