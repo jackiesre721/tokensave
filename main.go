@@ -26,6 +26,7 @@ import (
 	"tokensave/internal/runner"
 	"tokensave/internal/shell"
 	"tokensave/internal/store"
+	"tokensave/internal/traces"
 )
 
 func main() {
@@ -51,6 +52,7 @@ Usage:
   tokensave mcp [--project P] [--root DIR] [--session S]  run MCP stdio server
   tokensave acp status|compress|decompress                conversation folding kernel
   tokensave serve [--addr 127.0.0.1:7788] [--open]        local dashboard + JSON API
+  tokensave otlp on|off|status [--endpoint URL]           OTLP export switch (dev only, default off)
   tokensave doctor                                        diagnose installation and data
   tokensave version
 `, app.Version)
@@ -96,6 +98,8 @@ func run(args []string) int {
 		return cmdACP(rest)
 	case "serve", "dashboard", "web", "ui":
 		return cmdServe(rest)
+	case "otlp":
+		return cmdOTLP(rest)
 	case "doctor":
 		return cmdDoctor(rest)
 	}
@@ -246,6 +250,9 @@ func cmdRun(args []string) int {
 		case a == "--dir" && i+1 < len(args):
 			i++
 			opts.WorkingDir = args[i]
+		case a == "--trace-id" && i+1 < len(args):
+			i++
+			opts.TraceID = args[i]
 		case strings.HasPrefix(a, "-"):
 			// unknown flag: treat as part of command
 			goto done
@@ -638,6 +645,58 @@ func cmdACP(args []string) int {
 	}
 	fmt.Fprintf(os.Stderr, "tokensave acp: unknown subcommand %q\n", args[0])
 	return 2
+}
+
+func cmdOTLP(args []string) int {
+	fs := flag.NewFlagSet("otlp", flag.ContinueOnError)
+	endpoint := fs.String("endpoint", "", "OTLP HTTP traces endpoint (e.g. http://127.0.0.1:4318/v1/traces)")
+	if len(args) == 0 {
+		fmt.Println("usage: tokensave otlp on|off|status [--endpoint URL]")
+		return 2
+	}
+	action := args[0]
+	if err := fs.Parse(args[1:]); err != nil {
+		return 2
+	}
+	cfg := app.LoadConfig()
+	switch action {
+	case "on":
+		ep := *endpoint
+		if ep == "" && fs.NArg() > 0 {
+			ep = fs.Arg(0)
+		}
+		if ep == "" {
+			ep = cfg.OTLP.Endpoint
+		}
+		if ep == "" {
+			ep = "http://127.0.0.1:4318/v1/traces"
+		}
+		cfg.OTLP.Enabled = true
+		cfg.OTLP.Endpoint = ep
+		if err := app.SaveConfig(cfg); err != nil {
+			fmt.Fprintln(os.Stderr, "otlp:", err)
+			return 1
+		}
+		fmt.Printf("OTLP export enabled -> %s (config: %s)\n", ep, app.ConfigPath())
+	case "off":
+		cfg.OTLP.Enabled = false
+		if err := app.SaveConfig(cfg); err != nil {
+			fmt.Fprintln(os.Stderr, "otlp:", err)
+			return 1
+		}
+		fmt.Println("OTLP export disabled")
+	case "status":
+		enabled := traces.OTLPEnabled()
+		ep := traces.OTLPEndpoint()
+		if ep == "" {
+			ep = cfg.OTLP.Endpoint
+		}
+		fmt.Printf("OTLP export: enabled=%v endpoint=%q (config: %s; env TOKENSAVE_OTLP overrides)\n", enabled, ep, app.ConfigPath())
+	default:
+		fmt.Fprintln(os.Stderr, "usage: tokensave otlp on|off|status [--endpoint URL]")
+		return 2
+	}
+	return 0
 }
 
 func cmdServe(args []string) int {

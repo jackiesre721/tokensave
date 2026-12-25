@@ -31,6 +31,9 @@ func New(st *store.Store) *Server { return &Server{ST: st, DBPath: app.DBPath()}
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handlePage)
+	mux.HandleFunc("/api/traces", s.handleTraces)
+	mux.HandleFunc("/api/traces.csv", s.handleTracesCSV)
+	mux.HandleFunc("/api/traces/", s.handleTraceDetail)
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/overview", s.handleOverview)
 	mux.HandleFunc("/api/history", s.handleHistory)
@@ -88,11 +91,13 @@ func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":      true,
-		"service": "tokensave",
-		"version": app.Version,
-		"db":      s.DBPath,
-		"time":    time.Now().UTC().Format(time.RFC3339),
+		"ok":           true,
+		"service":      "tokensave",
+		"version":      app.Version,
+		"db":           s.DBPath,
+		"otlpEnabled":  otlpConfiguredEndpoint() != "",
+		"otlpEndpoint": otlpConfiguredEndpoint(),
+		"time":         time.Now().UTC().Format(time.RFC3339),
 	})
 }
 

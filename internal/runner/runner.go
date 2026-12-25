@@ -13,6 +13,7 @@ import (
 
 	"tokensave/internal/filter"
 	"tokensave/internal/store"
+	"tokensave/internal/traces"
 )
 
 // Options controls a single filtered run.
@@ -27,6 +28,7 @@ type Options struct {
 	FilterName string
 	NoIndex    bool
 	WorkingDir string
+	TraceID    string
 }
 
 // Result describes a finished run.
@@ -132,7 +134,15 @@ func Run(st *store.Store, cmd string, opts Options) Result {
 		truncated = true
 	}
 	if hash != "" {
-		out = strings.TrimRight(out, "\n") + fmt.Sprintf("\n[tokensave recall %s — full %d-byte output: `tokensave recall %s`]", hash, rawBytes, hash)
+		withHint := strings.TrimRight(out, "\n") + fmt.Sprintf("\n[tokensave recall %s — full %d-byte output: `tokensave recall %s`]", hash, rawBytes, hash)
+		if len(withHint) < rawBytes {
+			out = withHint
+		} else {
+			// Adding the recall hint would make the output larger than raw:
+			// keep the original output untouched (never-worse guarantee).
+			out = raw
+			hash = ""
+		}
 	} else if truncated {
 		// ensure raw can still be recovered
 		if st != nil {
@@ -154,6 +164,18 @@ func Run(st *store.Store, cmd string, opts Options) Result {
 		RecallHash: hash,
 		ExecMs:     ms,
 		Truncated:  truncated,
+	}
+	if st != nil && opts.TraceID != "" {
+		saved := rawBytes - len(out)
+		if saved < 0 {
+			saved = 0
+		}
+		traces.Record(st, traces.Meta{TraceID: opts.TraceID, Project: opts.Project, Agent: opts.Agent, Tool: "shell"},
+			traces.Span{Name: "filter.run", StartNs: start.UnixNano(), EndNs: time.Now().UnixNano(), Attrs: map[string]any{
+				"command": cmd, "filter": used, "raw_bytes": rawBytes, "output_bytes": len(out),
+				"saved_bytes": saved, "saved_tokens": saved / 4, "exit_code": code, "exec_ms": ms,
+				"recall_hash": hash, "truncated": truncated,
+			}})
 	}
 	if st != nil && !opts.NoHistory {
 		saved := rawBytes - len(out)

@@ -31,7 +31,7 @@ func TestOpenCodeBeforeAfter(t *testing.T) {
 		t.Fatalf("expected rewrite, got %v", out)
 	}
 	args := out["args"].(map[string]any)
-	if args["command"] != "tokensave run 'git status'" {
+	if got, _ := args["command"].(string); !strings.HasPrefix(got, "tokensave run --trace-id ") || !strings.HasSuffix(got, " 'git status'") {
 		t.Fatalf("bad command: %v", args["command"])
 	}
 
@@ -107,7 +107,7 @@ func TestAdapters(t *testing.T) {
 
 	// Claude PreToolUse rewrite / deny / allow
 	cl := ClaudeHook(st, "PreToolUse", []byte(`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"},"session_id":"s1","cwd":"`+dir+`"}`))
-	if !strings.Contains(cl, `"permissionDecision":"allow"`) || !strings.Contains(cl, "tokensave run 'git status'") {
+	if !strings.Contains(cl, `"permissionDecision":"allow"`) || !strings.Contains(cl, "tokensave run --trace-id ") || !strings.Contains(cl, "'git status'") {
 		t.Fatalf("claude rewrite: %s", cl)
 	}
 	big := filepath.Join(dir, "big.txt")

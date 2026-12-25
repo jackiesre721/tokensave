@@ -121,6 +121,24 @@ var schema = []string{
 	)`,
 }
 
+var traceSchema = []string{
+	`CREATE TABLE IF NOT EXISTS traces(
+		trace_id TEXT PRIMARY KEY,
+		session TEXT DEFAULT '', project TEXT DEFAULT '', agent TEXT DEFAULT '',
+		tool TEXT DEFAULT '', call_id TEXT DEFAULT '', message_id TEXT DEFAULT '',
+		started_ns INTEGER DEFAULT 0, ended_ns INTEGER DEFAULT 0
+	)`,
+	`CREATE INDEX IF NOT EXISTS idx_traces_started ON traces(started_ns DESC)`,
+	`CREATE INDEX IF NOT EXISTS idx_traces_session ON traces(session, started_ns DESC)`,
+	`CREATE TABLE IF NOT EXISTS trace_spans(
+		trace_id TEXT NOT NULL, span_id TEXT NOT NULL, parent_span_id TEXT DEFAULT '',
+		name TEXT NOT NULL, start_ns INTEGER NOT NULL, end_ns INTEGER NOT NULL,
+		duration_ms INTEGER DEFAULT 0, status TEXT DEFAULT '', attrs TEXT DEFAULT '{}',
+		PRIMARY KEY(trace_id, span_id)
+	)`,
+	`CREATE INDEX IF NOT EXISTS idx_trace_spans_trace ON trace_spans(trace_id, start_ns)`,
+}
+
 // Open opens (and migrates) the tokensave database.
 func Open() (*Store, error) {
 	dir := app.DataDir()
@@ -134,12 +152,16 @@ func Open() (*Store, error) {
 	}
 	db.SetMaxOpenConns(4)
 	s := &Store{DB: db}
-	for _, q := range schema {
+	for _, q := range append(schema, traceSchema...) {
 		if _, err := db.Exec(q); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("migrate: %w", err)
 		}
 	}
+	// One-time cleanup for events recorded before the no-increase fix:
+	// an index event whose returned bytes exceeded raw never replaced the
+	// tool output, so normalize it to zero savings (no "increase" rows).
+	_, _ = db.Exec(`UPDATE events SET returned_bytes=raw_bytes WHERE kind='index' AND returned_bytes > raw_bytes`)
 	return s, nil
 }
 

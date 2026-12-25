@@ -101,6 +101,7 @@ const TokensaveOpenCodePlugin = {
         if (!e || !e.tool) return
         const res = runHook("before", {
           event: "before", tool: e.tool, session: e.sessionID,
+          callID: e.id || e.callID, messageID: e.messageID,
           args: (e.input && typeof e.input === "object") ? e.input : {},
           directory: base,
         })
@@ -117,6 +118,7 @@ const TokensaveOpenCodePlugin = {
         if (!text) return
         const res = runHook("after", {
           event: "after", tool: e.tool, session: e.sessionID,
+          callID: e.id || e.callID, messageID: e.messageID,
           args: (e.input && typeof e.input === "object") ? e.input : {},
           output: { output: text },
           directory: base,

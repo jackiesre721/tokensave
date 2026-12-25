@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"tokensave/internal/app"
 	"tokensave/internal/index"
 	"tokensave/internal/shell"
 	"tokensave/internal/store"
+	"tokensave/internal/traces"
 )
 
 const (
@@ -28,15 +30,16 @@ const (
 
 // BatchContext carries per-call metadata resolved by the plugin/CLI.
 type BatchContext struct {
-	Project string
-	Root    string
-	Agent   string
-	Session string
-	Tool    string
-	CallID  string
-	Args    map[string]any
-	Text    string // for "after": the output text to inspect
-	Event   string // before | after | system
+	Project   string
+	Root      string
+	Agent     string
+	Session   string
+	Tool      string
+	CallID    string
+	MessageID string
+	Args      map[string]any
+	Text      string // for "after": the output text to inspect
+	Event     string // before | after | system
 }
 
 func str(m map[string]any, keys ...string) string {
@@ -69,7 +72,22 @@ func intVal(m map[string]any, keys ...string) int {
 
 // HandleBefore decides what to do before a tool executes. It returns one of:
 // {"action":"allow"} / {"action":"rewrite","args":{...}} / {"action":"deny","reason":"..."}
-func HandleBefore(st *store.Store, hc BatchContext) map[string]any {
+func HandleBefore(st *store.Store, hc BatchContext) (result map[string]any) {
+	start := time.Now()
+	tid := traces.DeriveTraceID(agentOf(hc), hc.Session, hc.CallID)
+	meta := traces.Meta{TraceID: tid, Session: hc.Session, Project: hc.Project, Agent: agentOf(hc), Tool: hc.Tool, CallID: hc.CallID, MessageID: hc.MessageID}
+	extra := map[string]any{}
+	defer func() {
+		action, _ := result["action"].(string)
+		if action == "" || action == "allow" {
+			return
+		}
+		attrs := map[string]any{"action": action, "tool": hc.Tool}
+		for k, v := range extra {
+			attrs[k] = v
+		}
+		traces.Record(st, meta, traces.Span{Name: "hook.before", StartNs: start.UnixNano(), EndNs: time.Now().UnixNano(), Attrs: attrs})
+	}()
 	tool := strings.ToLower(hc.Tool)
 	args := hc.Args
 	if args == nil {
@@ -81,8 +99,13 @@ func HandleBefore(st *store.Store, hc BatchContext) map[string]any {
 		cmd := str(args, "command", "cmd")
 		if cmd != "" {
 			if rew, ok := shell.Rewrite(cmd); ok {
+				// Tag the wrapped runner with the trace id so its filter span
+				// joins this tool-call trace; every wrapped run in a chain gets it.
+				rew = strings.ReplaceAll(rew, "tokensave run ", "tokensave run --trace-id "+tid+" ")
 				cp := copyMap(args)
 				cp["command"] = rew
+				extra["filter"] = true
+				extra["command"] = short(cmd, 200)
 				recordEvent(st, hc, "decision", "rewrite", cmd, true, 0, "rewrote command for filtering", len(cmd), len(rew))
 				return map[string]any{"action": "rewrite", "args": cp, "reason": "tokensave: filter output of `" + short(cmd, 80) + "`"}
 			}
@@ -112,6 +135,9 @@ func HandleBefore(st *store.Store, hc BatchContext) map[string]any {
 					reason = fmt.Sprintf("File %s is %d bytes. tokensave is active: call ts_index({path:%q}) then ts_search({queries:[...], source}) to read only relevant chunks, or Read with offset/limit.", rel, fi.Size(), rel)
 				}
 				_ = lang
+				extra["denied_bytes"] = int(fi.Size())
+				extra["saved_tokens"] = int(fi.Size()) / 4
+				extra["path"] = rel
 				recordEvent(st, hc, "decision", "deny-read", rel, false, 0, reason, int(fi.Size()), len(reason))
 				return map[string]any{"action": "deny", "reason": reason}
 			}
@@ -123,6 +149,7 @@ func HandleBefore(st *store.Store, hc BatchContext) map[string]any {
 		url := str(args, "url")
 		if url != "" {
 			reason := fmt.Sprintf("tokensave is active: do not fetch full web pages into context. Run `tokensave index-url %q` or call ts_index({url:%q}) then ts_search({queries:[...], source}).", url, url)
+			extra["path"] = url
 			recordEvent(st, hc, "decision", "deny-webfetch", url, false, 0, reason, 0, len(reason))
 			return map[string]any{"action": "deny", "reason": reason}
 		}
@@ -133,6 +160,8 @@ func HandleBefore(st *store.Store, hc BatchContext) map[string]any {
 // HandleAfter compacts/indexes oversized tool output. It returns
 // {"action":"allow"} or {"action":"replace","output":"...","context":"..."}.
 func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
+	start := time.Now()
+	analyzeStart := start.UnixNano()
 	tool := strings.ToLower(hc.Tool)
 	text := hc.Text
 	if len(text) < PostIndexBytes {
@@ -167,12 +196,14 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	// If the command text has no keyword overlap with the output (e.g. a
 	// script producing a mixed report/log), intent ranking cannot pick chunks;
 	// inject an extractive digest of all chunks instead of only chunk 0.
+	digestUsed := false
 	if !index.HasIntentMatch(chunks, intent) && len(chunks) > 1 {
 		if digest := index.DigestChunks(chunks, PostInlineBudget-180); digest != "" {
+			digestUsed = true
 			fmt.Fprintf(&b, "[tokensave] digest (representative lines from every chunk; use ts_search for exact context)\n%s\n", digest)
 		}
 	}
-	if !strings.Contains(b.String(), "\n[tokensave] digest") {
+	if !digestUsed {
 		selected := index.PickByIntent(chunks, intent, PostInlineBudget)
 		for _, c := range selected {
 			if b.Len()+len(c.Text) > PostInlineBudget+800 {
@@ -184,15 +215,28 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	fmt.Fprintf(&b, "more: ts_search({queries:[intent], source:%q})", sid)
 	out := b.String()
 	res := map[string]any{"action": "allow"}
-	returned := len(out)
+	returned := len(text)
 	if len(out) < len(text) {
 		res = map[string]any{"action": "replace", "output": out, "context": out}
+		returned = len(out)
 	} else {
-		ptr := fmt.Sprintf("[tokensave] output also indexed as source %s (%d bytes, %d chunks); use ts_search({queries:[...], source:%q}).", sid, src.Bytes, src.Chunks, sid)
-		returned = len(ptr)
-		res = map[string]any{"action": "allow", "context": ptr}
+		// Never add context when compression would not shrink the output:
+		// keep the original tool result as-is (the source stays searchable
+		// via ts_search without spending extra tokens on a pointer).
+		out = text
 	}
 	recordEvent(st, hc, "index", sid, label, true, 0, "indexed "+itoa(src.Bytes)+" bytes into "+itoa(src.Chunks)+" chunks", len(text), returned)
+	action, _ := res["action"].(string)
+	tid := traces.DeriveTraceID(agentOf(hc), hc.Session, hc.CallID)
+	saved := 0
+	if returned < len(text) {
+		saved = len(text) - returned
+	}
+	traces.Record(st, traces.Meta{TraceID: tid, Session: hc.Session, Project: hc.Project, Agent: agentOf(hc), Tool: hc.Tool, CallID: hc.CallID, MessageID: hc.MessageID},
+		traces.Span{Name: "hook.after", StartNs: analyzeStart, EndNs: time.Now().UnixNano(), Attrs: map[string]any{
+			"action": action, "tool": hc.Tool, "source_id": sid, "input_bytes": len(text), "returned_bytes": returned,
+			"saved_bytes": saved, "saved_tokens": saved / 4, "digest": digestUsed, "indexed_bytes": src.Bytes, "chunks": src.Chunks,
+		}})
 	return res
 }
 

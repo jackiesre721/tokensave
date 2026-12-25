@@ -84,6 +84,7 @@ tokensave hook opencode|claude [Event]      # 读 stdin JSON
 tokensave mcp [--project P] [--root DIR] [--agent A] [--session S]
 tokensave acp status|compress|decompress [...]
 tokensave serve [--addr 127.0.0.1:7788] [--open]  # 本地仪表盘 + JSON API
+tokensave otlp on|off|status [--endpoint URL]        # OTLP 导出开关（开发用，默认关闭）
 tokensave gain [--all] [--json]     # 节省统计（过滤命令 + Hook 索引节省 + 可搜索索引规模）
 tokensave install|init [--opencode] [--claude] [--dry-run] [--bin PATH]
 tokensave doctor
@@ -147,34 +148,56 @@ python3 evals/quality_eval.py --fresh   # 报告写入 evals/reports/quality_eva
 - 评测用同模型同题对比 RAW / 压缩 / 自适应，回答仅依据 CONTEXT，regex 判分，无工具/无 hooks/无项目设置；测的是“上下文压缩对回答质量的影响”，真实宿主多轮工具调用质量仍需按项目抽题对比。
 - 测试报告是合成基准（固定事实埋在 go test/grep 输出和 ops 报告里），Digest 摘要对含高信息量代表行的输出效果最好；它提高压缩上下文的召回率，但不承诺任意输出都能无损保留全部细节，真实任务可看 accuracy + 证据覆盖率 + 恢复触发率。
 
-## 本地仪表盘与 API
+## Token 节省追踪 / 详情页 / OTLP
+
+核心问题是“这一条消息到底省了多少 token、在哪里省的、有没有增大”。每条工具调用（OpenCode `execute.before/after`、Claude `PreToolUse/PostToolUse`、`tokensave run --trace-id 0d9f2ddff79a9b05f58e023d25d38e3e --trace-id`）都会形成一个 **trace**，同一 trace 下按顺序记录 span，并用带符号的 `savedTokens` 表示：
+
+- **正数 = 省下的 token**：`filter.run`（过滤原始输出）、`hook.after`（大输出/摘要替换）、`hook.before` 拒绝大文件读取
+- **负数 = 增大的 token**：任何一步 `returned > input` 直接显示红色负值，不会被 clamp 成 0
+- **每一步** 都有 `raw_bytes / output_bytes / input_bytes / returned_bytes`、机制、耗时、原始 attrs JSON 和完整 trace JSON（开发者可导出数据继续优化项目）
+
+启动页面（只绑定本机回环地址）：
 
 ```bash
-tokensave serve --open          # 打开 http://127.0.0.1:7788 （仅绑定本机回环地址）
-tokensave serve --addr 127.0.0.1:7788
+tokensave serve --open      # http://127.0.0.1:7788
 ```
 
-页面每 3 秒自动刷新，可按项目筛选，展示：避免的 token / 字节、过滤命令、Hook 事件、可搜索索引（来源/块数）、代码图规模；包含最近过滤命令、Hook 事件、最近来源，以及全文检索框。
+页面现在是 **Token 节省追踪台**，不是泛泛的统计大盘：
 
-JSON API（同一个本地服务，无外部依赖）：
+- 顶部 KPI：本页 trace 净节省、**其中增大**（红色，无增大显示 0）、全时段过滤+Hook 节省、trace 数、索引/代码图
+- Trace ledger 表格：每行一条工具调用，显示 `raw → final`、**带符号节省 token**、在哪里省（`filter:git-status → after-replace` 等）、步骤数；可按“只节省 / 只增大”筛选；红色行就是增大
+- 点击任意一行：逐步显示 `hook.before → filter.run → hook.after` 每一步的 token 变化、字节变化、原始 span JSON 和完整 trace JSON
+- 节省来源分布（按 mechanism 聚合）
+- `导出 CSV` 给开发者做二次分析
+
+JSON API：
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/overview?project=all\|<name>` | 汇总：filter / hookIndex / sources / graph / eventsByKind / projects |
-| GET | `/api/history?project=…&limit=30` | 最近过滤命令记录 |
-| GET | `/api/events?project=…&kind=index&limit=50` | 最近 Hook/决策/索引事件 |
-| GET | `/api/sources?project=…&limit=50` | 最近被索引的来源及其 chunks |
-| GET | `/api/search?q=…&project=…&limit=10` | 对索引做 BM25 + trigram 混合检索 |
-| GET | `/api/health` | 服务/版本/数据库状态 |
-
-直接 curl 即可看数据：
+| GET | `/api/traces?project=all\|name&direction=saving\|increase&limit=100` | Trace 列表（含 signed savedTokens / savedBytes / mechanism / status） |
+| GET | `/api/traces/{traceId}` | 单条 trace 详情 + 每一步 span（attrs 原始数据） |
+| GET | `/api/traces.csv?project=all` | 导出全部 trace 明细（开发者分析用） |
+| GET | `/api/overview?project=all\|name` | 全时段 filter / hookIndex / sources / graph |
+| GET | `/api/search?q=…&project=…` | 检索索引 |
+| GET | `/api/health` | 版本、db、OTLP 是否开启 |
 
 ```bash
-curl -s 'http://127.0.0.1:7788/api/overview?project=all' | python3 -m json.tool
-curl -s 'http://127.0.0.1:7788/api/search?q=error&project=all'
+curl -s 'http://127.0.0.1:7788/api/traces?project=all&direction=increase'
+curl -s 'http://127.0.0.1:7788/api/traces.csv?project=all'
 ```
 
-> 默认只监听 `127.0.0.1`，不要无鉴权暴露到公网。仪表盘是只读的查看/检索界面，不修改任何模型配置。
+### OTLP 导出开关（仅开发时使用）
+
+默认 **关闭**（正常使用不发起任何 OTLP 网络请求）。需要把 trace 发给 Jaeger/Tempo/Grafana/Collector 做开发分析时才打开：
+
+```bash
+tokensave otlp status
+tokensave otlp on --endpoint http://127.0.0.1:4318/v1/traces   # 写入 ~/.tokensave/config.json
+tokensave otlp off
+# 临时覆盖：TOKENSAVE_OTLP=1 / TOKENSAVE_OTLP=0
+```
+
+开启后每个 span 以标准 **OTLP/HTTP JSON**（`POST /v1/traces`，`traceId` 32 hex、`spanId` 16 hex、attributes 包含 `tokensave.saved_tokens` / `raw_bytes` / `output_bytes` / `tool` / `session_id` / `call_id` / `message_id` 等）异步尽力发送（400ms 超时失败也不影响 hook）。同一工具调用的 before/filter/after span 共享同一个 `traceId`，可直接在 Jaeger UI 里看到一条信息的完整瀑布图。OTLP 发送失败不影响本地 trace 落库和页面。
 
 ## 如何看到效果
 

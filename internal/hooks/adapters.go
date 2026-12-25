@@ -84,6 +84,9 @@ func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 		Tool      string         `json:"tool"`
 		Session   string         `json:"session"`
 		CallID    string         `json:"callID"`
+		ID        string         `json:"id"`
+		MessageID string         `json:"messageID"`
+		AgentID   string         `json:"agentID"`
 		Args      map[string]any `json:"args"`
 		Output    any            `json:"output"`
 		Agent     string         `json:"agent"`
@@ -94,9 +97,13 @@ func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 		event = in.Event
 	}
 	root := absRoot(in.Directory)
+	callID := in.CallID
+	if callID == "" {
+		callID = in.ID
+	}
 	hc := BatchContext{
 		Project: projectName(root), Root: root, Agent: "opencode", Session: in.Session,
-		Tool: in.Tool, CallID: in.CallID, Args: in.Args, Event: event,
+		Tool: in.Tool, CallID: callID, MessageID: in.MessageID, Args: in.Args, Event: event,
 	}
 	var out any
 	switch event {
@@ -130,6 +137,7 @@ func ClaudeHook(st *store.Store, event string, raw []byte) string {
 		ToolResponse  any            `json:"tool_response"`
 		SessionID     string         `json:"session_id"`
 		Cwd           string         `json:"cwd"`
+		ToolUseID     string         `json:"tool_use_id"`
 	}
 	_ = json.Unmarshal(raw, &in)
 	if event == "" {
@@ -138,7 +146,7 @@ func ClaudeHook(st *store.Store, event string, raw []byte) string {
 	root := absRoot(in.Cwd)
 	hc := BatchContext{
 		Project: projectName(root), Root: root, Agent: "claude-code", Session: in.SessionID,
-		Tool: in.ToolName, Args: in.ToolInput, Event: event,
+		Tool: in.ToolName, CallID: in.ToolUseID, Args: in.ToolInput, Event: event,
 	}
 	switch strings.ToLower(event) {
 	case "pretooluse", "before":

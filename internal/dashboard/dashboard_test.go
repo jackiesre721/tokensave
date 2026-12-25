@@ -10,6 +10,7 @@ import (
 
 	"tokensave/internal/index"
 	"tokensave/internal/store"
+	"tokensave/internal/traces"
 )
 
 func TestDashboardAPI(t *testing.T) {
@@ -97,5 +98,99 @@ func TestDashboardAPI(t *testing.T) {
 	}
 	if h := get("/api/health"); !strings.Contains(h, `"ok":true`) {
 		t.Fatalf("health: %s", h)
+	}
+}
+
+func TestDashboardTraces(t *testing.T) {
+	t.Setenv("TOKENSAVE_DATA_DIR", t.TempDir())
+	st, err := store.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	tid := traces.DeriveTraceID("opencode", "sess-1", "call-1")
+	meta := traces.Meta{TraceID: tid, Session: "sess-1", Project: "p", Agent: "opencode", Tool: "shell", CallID: "call-1", MessageID: "m1"}
+	traces.Record(st, meta, traces.Span{Name: "hook.before", Attrs: map[string]any{"action": "rewrite"}})
+	traces.Record(st, meta, traces.Span{Name: "filter.run", Attrs: map[string]any{"filter": "git-status", "raw_bytes": 1200, "output_bytes": 300, "exit_code": 0}})
+	traces.Record(st, meta, traces.Span{Name: "hook.after", Attrs: map[string]any{"action": "allow", "input_bytes": 300, "returned_bytes": 300}})
+
+	// A synthetic increase trace (returned > input) must be reported as negative savings.
+	inc := traces.DeriveTraceID("opencode", "sess-1", "call-2")
+	traces.Record(st, traces.Meta{TraceID: inc, Session: "sess-1", Project: "p", Agent: "opencode", Tool: "shell", CallID: "call-2"}, traces.Span{
+		Name: "hook.after", Attrs: map[string]any{"action": "allow", "input_bytes": 200, "returned_bytes": 260},
+	})
+
+	ts := httptest.NewServer(New(st).Handler())
+	defer ts.Close()
+	get := func(path string) string {
+		resp, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: status %d", path, resp.StatusCode)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+
+	var list struct {
+		Traces []struct {
+			TraceID     string `json:"traceId"`
+			SavedBytes  int    `json:"savedBytes"`
+			SavedTokens int    `json:"savedTokens"`
+			OutputBytes int    `json:"outputBytes"`
+			Spans       []any  `json:"spans"`
+		} `json:"traces"`
+	}
+	if err := json.Unmarshal([]byte(get("/api/traces?project=p")), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Traces) != 2 {
+		t.Fatalf("expected 2 traces, got %+v", list.Traces)
+	}
+	var foundSaved, foundInc bool
+	for _, tr := range list.Traces {
+		if tr.TraceID == tid {
+			foundSaved = true
+			if tr.SavedBytes != 900 || tr.SavedTokens != 225 || tr.OutputBytes != 300 {
+				t.Fatalf("saved trace wrong: %+v", tr)
+			}
+		}
+		if tr.TraceID == inc {
+			foundInc = true
+			if tr.SavedTokens != -15 || tr.SavedBytes != -60 {
+				t.Fatalf("increase trace wrong: %+v", tr)
+			}
+		}
+		if len(tr.Spans) != 0 {
+			t.Fatalf("list should omit spans: %+v", tr)
+		}
+	}
+	if !foundSaved || !foundInc {
+		t.Fatalf("missing traces: foundSaved=%v foundInc=%v", foundSaved, foundInc)
+	}
+	if incOnly := get("/api/traces?project=p&direction=increase"); !strings.Contains(incOnly, inc) || strings.Contains(incOnly, tid) {
+		t.Fatalf("direction=increase wrong: %s", incOnly)
+	}
+	var detail struct {
+		Trace struct {
+			TraceID string `json:"traceId"`
+			Spans   []struct {
+				Name        string `json:"name"`
+				SavedTokens int    `json:"savedTokens"`
+			} `json:"spans"`
+		} `json:"trace"`
+	}
+	if err := json.Unmarshal([]byte(get("/api/traces/"+tid)), &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Trace.TraceID != tid || len(detail.Trace.Spans) != 3 {
+		t.Fatalf("detail wrong: %+v", detail.Trace)
+	}
+	if csv := get("/api/traces.csv?project=p"); !strings.Contains(csv, tid) || !strings.Contains(csv, "900") {
+		t.Fatalf("csv wrong: %s", csv)
 	}
 }
