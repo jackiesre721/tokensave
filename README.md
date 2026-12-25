@@ -83,6 +83,7 @@ tokensave explore [--max-files N] <query...>
 tokensave hook opencode|claude [Event]      # 读 stdin JSON
 tokensave mcp [--project P] [--root DIR] [--agent A] [--session S]
 tokensave acp status|compress|decompress [...]
+tokensave serve [--addr 127.0.0.1:7788] [--open]  # 本地仪表盘 + JSON API
 tokensave gain [--all] [--json]     # 节省统计（过滤命令 + Hook 索引节省 + 可搜索索引规模）
 tokensave install|init [--opencode] [--claude] [--dry-run] [--bin PATH]
 tokensave doctor
@@ -107,6 +108,7 @@ internal/acp/               对话压缩内核（refs/blocks/保护窗口/折叠
 internal/hooks/             before/after 判定 + Claude / OpenCode 适配
 internal/mcp/               极简 MCP stdio 服务器与 18 个 ts_* 工具
 internal/install/           生成 OpenCode 插件、Claude hooks、CLAUDE.md
+internal/dashboard/         本地仪表盘 page.html + JSON API（/api/overview 等）
 evals/quality_eval.py       LLM 回答质量评测脚本（RAW vs 压缩 vs 恢复）
 evals/reports/              最近一次质量评测 JSON/Markdown 报告
 ```
@@ -144,6 +146,35 @@ python3 evals/quality_eval.py --fresh   # 报告写入 evals/reports/quality_eva
 
 - 评测用同模型同题对比 RAW / 压缩 / 自适应，回答仅依据 CONTEXT，regex 判分，无工具/无 hooks/无项目设置；测的是“上下文压缩对回答质量的影响”，真实宿主多轮工具调用质量仍需按项目抽题对比。
 - 测试报告是合成基准（固定事实埋在 go test/grep 输出和 ops 报告里），Digest 摘要对含高信息量代表行的输出效果最好；它提高压缩上下文的召回率，但不承诺任意输出都能无损保留全部细节，真实任务可看 accuracy + 证据覆盖率 + 恢复触发率。
+
+## 本地仪表盘与 API
+
+```bash
+tokensave serve --open          # 打开 http://127.0.0.1:7788 （仅绑定本机回环地址）
+tokensave serve --addr 127.0.0.1:7788
+```
+
+页面每 3 秒自动刷新，可按项目筛选，展示：避免的 token / 字节、过滤命令、Hook 事件、可搜索索引（来源/块数）、代码图规模；包含最近过滤命令、Hook 事件、最近来源，以及全文检索框。
+
+JSON API（同一个本地服务，无外部依赖）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/overview?project=all\|<name>` | 汇总：filter / hookIndex / sources / graph / eventsByKind / projects |
+| GET | `/api/history?project=…&limit=30` | 最近过滤命令记录 |
+| GET | `/api/events?project=…&kind=index&limit=50` | 最近 Hook/决策/索引事件 |
+| GET | `/api/sources?project=…&limit=50` | 最近被索引的来源及其 chunks |
+| GET | `/api/search?q=…&project=…&limit=10` | 对索引做 BM25 + trigram 混合检索 |
+| GET | `/api/health` | 服务/版本/数据库状态 |
+
+直接 curl 即可看数据：
+
+```bash
+curl -s 'http://127.0.0.1:7788/api/overview?project=all' | python3 -m json.tool
+curl -s 'http://127.0.0.1:7788/api/search?q=error&project=all'
+```
+
+> 默认只监听 `127.0.0.1`，不要无鉴权暴露到公网。仪表盘是只读的查看/检索界面，不修改任何模型配置。
 
 ## 如何看到效果
 

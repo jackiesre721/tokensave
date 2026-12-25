@@ -18,6 +18,7 @@ import (
 
 	"tokensave/internal/acp"
 	"tokensave/internal/app"
+	"tokensave/internal/dashboard"
 	"tokensave/internal/graph"
 	"tokensave/internal/hooks"
 	"tokensave/internal/install"
@@ -49,6 +50,7 @@ Usage:
   tokensave graph sync|files|status|search|callers|callees|impact|node [...]
   tokensave mcp [--project P] [--root DIR] [--session S]  run MCP stdio server
   tokensave acp status|compress|decompress                conversation folding kernel
+  tokensave serve [--addr 127.0.0.1:7788] [--open]        local dashboard + JSON API
   tokensave doctor                                        diagnose installation and data
   tokensave version
 `, app.Version)
@@ -92,6 +94,8 @@ func run(args []string) int {
 		return cmdMCP(rest)
 	case "acp":
 		return cmdACP(rest)
+	case "serve", "dashboard", "web", "ui":
+		return cmdServe(rest)
 	case "doctor":
 		return cmdDoctor(rest)
 	}
@@ -634,6 +638,44 @@ func cmdACP(args []string) int {
 	}
 	fmt.Fprintf(os.Stderr, "tokensave acp: unknown subcommand %q\n", args[0])
 	return 2
+}
+
+func cmdServe(args []string) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:7788", "HTTP listen address (keep loopback unless you add your own auth)")
+	open := fs.Bool("open", false, "open the dashboard in the default browser")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	st, err := openStore()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tokensave serve:", err)
+		return 1
+	}
+	defer st.Close()
+	display := *addr
+	if strings.HasPrefix(display, ":") {
+		display = "127.0.0.1" + display
+	}
+	url := "http://" + display
+	if *open {
+		go func() {
+			time.Sleep(350 * time.Millisecond)
+			opener := "open"
+			if _, err := exec.LookPath(opener); err != nil {
+				opener = "xdg-open"
+			}
+			_ = exec.Command(opener, url).Start()
+		}()
+	}
+	fmt.Printf("tokensave dashboard: %s\n", url)
+	fmt.Printf("API: %s/api/overview · /api/history · /api/events · /api/sources · /api/search?q=...\n", url)
+	fmt.Printf("db: %s (bound to %s; local use)\n", app.DBPath(), *addr)
+	if err := dashboard.New(st).ListenAndServe(*addr); err != nil {
+		fmt.Fprintln(os.Stderr, "tokensave serve:", err)
+		return 1
+	}
+	return 0
 }
 
 func cmdDoctor(args []string) int {
