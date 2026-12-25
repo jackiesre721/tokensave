@@ -112,9 +112,10 @@ func Run(st *store.Store, cmd string, opts Options) Result {
 			used = f.Name
 		}
 	}
-	// Always strip ANSI sequences if that shrinks output.
-	if stripped := filter.StripANSI(out); len(stripped) < len(out) {
-		out = stripped
+	// Lossless cleanup: ANSI, CRLF, trailing spaces, pretty JSON compaction,
+	// blank-line runs. Only apply when it shrinks the output.
+	if cleaned := filter.CleanOutput(out); len(cleaned) < len(out) {
+		out = cleaned
 	}
 
 	// Store the original when it is large enough to be worth recalling.

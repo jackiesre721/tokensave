@@ -4,7 +4,9 @@
 package filter
 
 import (
+	"bytes"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -376,6 +378,52 @@ func isEnvAssign(tok string) bool {
 var ansiRe = regexp.MustCompile("\x1b(?:\\[[0-9;?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|[@-Z\\\\-_])")
 
 func StripANSI(s string) string { return ansiRe.ReplaceAllString(s, "") }
+
+// CleanOutput applies lossless cleanup to command/tool output: ANSI stripping,
+// JSON compaction (pretty-printed JSON is equivalent to its compact form),
+// newline normalization, trailing-whitespace removal and collapsing runs of
+// blank lines. It never drops non-whitespace content.
+func CleanOutput(s string) string {
+	if s == "" {
+		return s
+	}
+	out := StripANSI(s)
+	if strings.ContainsAny(out, "\r") {
+		out = strings.ReplaceAll(out, "\r\n", "\n")
+		out = strings.ReplaceAll(out, "\r", "\n")
+	}
+	// Pretty-printed JSON: compact without changing any key/value.
+	trimmed := strings.TrimSpace(out)
+	if len(trimmed) > 1 && (trimmed[0] == '{' || trimmed[0] == '[') {
+		var buf bytes.Buffer
+		if json.Compact(&buf, []byte(trimmed)) == nil && buf.Len() < len(out) {
+			out = buf.String()
+			if strings.HasSuffix(trimmed, "\n") {
+				out += "\n"
+			}
+		}
+	}
+	lines := strings.Split(out, "\n")
+	res := make([]string, 0, len(lines))
+	blank := 0
+	for _, l := range lines {
+		l = strings.TrimRight(l, " \t")
+		if l == "" {
+			blank++
+			if blank > 1 {
+				continue
+			}
+		} else {
+			blank = 0
+		}
+		res = append(res, l)
+	}
+	cleaned := strings.Join(res, "\n")
+	if len(cleaned) == 0 {
+		return out
+	}
+	return cleaned
+}
 
 func truncateRunes(s string, max int) string {
 	if utf8.RuneCountInString(s) <= max {

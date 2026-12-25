@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"tokensave/internal/app"
+	"tokensave/internal/filter"
 	"tokensave/internal/index"
 	"tokensave/internal/quality"
 	"tokensave/internal/shell"
@@ -164,7 +165,10 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	start := time.Now()
 	analyzeStart := start.UnixNano()
 	tool := strings.ToLower(hc.Tool)
-	text := hc.Text
+	rawText := hc.Text
+	// Lossless cleanup first: ANSI/CRLF/trailing spaces, pretty JSON compaction,
+	// blank-line runs. shrinks the output without dropping content.
+	text := filter.CleanOutput(rawText)
 	if len(text) < PostIndexBytes {
 		return map[string]any{"action": "allow"}
 	}
@@ -247,22 +251,23 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 		// Never add context when compression would not shrink the output:
 		// keep the original tool result as-is (the source stays searchable
 		// via ts_search without spending extra tokens on a pointer).
-		out = text
+		out = rawText
+		returned = len(rawText)
 	}
-	recordEvent(st, hc, "index", sid, label, true, 0, "indexed "+itoa(src.Bytes)+" bytes into "+itoa(src.Chunks)+" chunks", len(text), returned)
+	recordEvent(st, hc, "index", sid, label, true, 0, "indexed "+itoa(src.Bytes)+" bytes into "+itoa(src.Chunks)+" chunks", len(rawText), returned)
 	action, _ := res["action"].(string)
 	tid := traces.DeriveTraceID(agentOf(hc), hc.Session, hc.CallID)
 	saved := 0
-	if returned < len(text) {
-		saved = len(text) - returned
+	if returned < len(rawText) {
+		saved = len(rawText) - returned
 	}
-	delivered := text
+	delivered := rawText
 	if action == "replace" {
 		delivered = out
 	}
-	q := quality.Check(text, delivered)
+	q := quality.Check(rawText, delivered)
 	attrs := map[string]any{
-		"action": action, "tool": hc.Tool, "source_id": sid, "input_bytes": len(text), "returned_bytes": returned,
+		"action": action, "tool": hc.Tool, "source_id": sid, "input_bytes": len(rawText), "returned_bytes": returned,
 		"saved_bytes": saved, "saved_tokens": saved / 4, "digest": digestUsed, "indexed_bytes": src.Bytes, "chunks": src.Chunks,
 	}
 	for k, v := range q.Attrs() {

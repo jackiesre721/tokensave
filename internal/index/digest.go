@@ -110,9 +110,35 @@ func digestClip(s string, maxBytes int) string {
 // lines with numbers, uppercase identifiers, key=value pairs or error-like
 // words are preferred, taking the best line of every chunk first so later
 // chunks are not starved by the head of the output.
+func collapseExactRuns(text string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) < 2 {
+		return text
+	}
+	out := make([]string, 0, len(lines))
+	for i := 0; i < len(lines); {
+		j := i + 1
+		for j < len(lines) && lines[j] == lines[i] {
+			j++
+		}
+		if j-i > 1 && strings.TrimSpace(lines[i]) != "" {
+			out = append(out, fmt.Sprintf("%s  (×%d)", lines[i], j-i))
+		} else {
+			out = append(out, lines[i])
+		}
+		i = j
+	}
+	return strings.Join(out, "\n")
+}
+
 func DigestChunks(chunks []Chunk, budgetBytes int) string {
 	if len(chunks) == 0 || budgetBytes <= 0 {
 		return ""
+	}
+	// Collapse consecutive identical lines into one line with a (×N) count so
+	// repeated log noise does not consume budget while the count is preserved.
+	for i := range chunks {
+		chunks[i].Text = collapseExactRuns(chunks[i].Text)
 	}
 	if len(chunks) == 1 {
 		if len(chunks[0].Text) <= budgetBytes {
