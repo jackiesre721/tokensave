@@ -256,8 +256,16 @@
       if (totalTok > 0) {
         totalEl.hidden = false;
         const activeTok = Number(s.activeContextTokens || 0);
-        totalEl.innerHTML = `会话总 Token <b>${fmt(totalTok)}</b>` +
-          (cumAvail && activeTok > 0 ? ` · 生效窗口 <b>${fmt(activeTok)}</b> · 节省占 <b>${Number(s.cumulativeSavedPct || 0).toFixed(1)}%</b>` : '');
+        let sinceTxt = '';
+        if (s.activeSince) {
+          const d = new Date(s.activeSince);
+          if (!isNaN(d.getTime())) {
+            const p2 = n => String(n).padStart(2, '0');
+            sinceTxt = ` · 开启于 <b>${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}</b>`;
+          }
+        }
+        totalEl.innerHTML = `会话总 Token <b>${fmt(totalTok)}</b>` + sinceTxt +
+          (cumAvail && activeTok > 0 ? ` · 开启后 Token <b>${fmt(activeTok)}</b> · 节省占 <b>${Number(s.cumulativeSavedPct || 0).toFixed(1)}%</b>` : '');
       } else {
         totalEl.hidden = true;
       }

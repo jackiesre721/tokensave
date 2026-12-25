@@ -33,6 +33,7 @@ type cumulativeStats struct {
 	TotalTokens            int64   `json:"totalSessionTokens"`
 	ContextTokens          int64   `json:"totalContextTokens"`
 	ActiveContextTokens    int64   `json:"activeContextTokens"`
+	ActiveSince            string  `json:"activeSince"`
 	OutputTokens           int64   `json:"totalOutputTokens"`
 	CumulativeSavedPct     float64 `json:"cumulativeSavedPct"`
 	AverageMultiplier      float64 `json:"averageMultiplier"`
@@ -543,6 +544,15 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	// the ratio denominator must be context tokens from those requests only
 	// (matching the numerator window), not the session's entire history.
 	starts := s.projectSessionStarts(project)
+	var earliestNs int64
+	for _, sid := range allSessions {
+		if ms := starts[sid]; ms > 0 && (earliestNs == 0 || ms < earliestNs/1_000_000) {
+			earliestNs = ms * 1_000_000
+		}
+	}
+	if earliestNs > 0 {
+		res.ActiveSince = time.Unix(0, earliestNs).UTC().Format(time.RFC3339)
+	}
 	res.ActiveContextTokens = opencodeActiveContextTokens(allSessions, starts) + claudeActiveContextTokens(allSessions, starts)
 
 	if len(traces) == 0 {
