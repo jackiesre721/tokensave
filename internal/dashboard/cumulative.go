@@ -30,6 +30,10 @@ type cumulativeStats struct {
 	EstimatedTotalTokens   int64   `json:"estimatedTotalTokens"`
 	FilterCumulativeTokens int64   `json:"filterCumulativeTokens"`
 	HookCumulativeTokens   int64   `json:"hookCumulativeTokens"`
+	TotalTokens            int64   `json:"totalSessionTokens"`
+	ContextTokens          int64   `json:"totalContextTokens"`
+	OutputTokens           int64   `json:"totalOutputTokens"`
+	CumulativeSavedPct     float64 `json:"cumulativeSavedPct"`
 	AverageMultiplier      float64 `json:"averageMultiplier"`
 	MatchedSessions        int     `json:"matchedSessions"`
 	TotalSessions          int     `json:"totalSessions"`
@@ -253,6 +257,147 @@ func claudeRequestTimes(sessions []string) (map[string][]int64, int) {
 	return out, total
 }
 
+type tokenTotals struct {
+	context int64
+	output  int64
+}
+
+func (t *tokenTotals) add(o tokenTotals) {
+	t.context += o.context
+	t.output += o.output
+}
+
+// opencodeSessionTokens sums per-session token usage from OpenCode's
+// session_v2 aggregate columns.
+func opencodeSessionTokens(sessions []string) map[string]tokenTotals {
+	path := opencodeDBPath()
+	if _, err := os.Stat(path); err != nil || len(sessions) == 0 {
+		return nil
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(2000)")
+	if err != nil {
+		return nil
+	}
+	defer db.Close()
+	out := map[string]tokenTotals{}
+	const chunk = 40
+	for start := 0; start < len(sessions); start += chunk {
+		end := start + chunk
+		if end > len(sessions) {
+			end = len(sessions)
+		}
+		part := sessions[start:end]
+		ph := make([]string, len(part))
+		args := make([]any, len(part))
+		for i, sid := range part {
+			ph[i] = "?"
+			args[i] = sid
+		}
+		q := `SELECT id, COALESCE(tokens_input,0), COALESCE(tokens_cache_read,0),
+			COALESCE(tokens_cache_write,0), COALESCE(tokens_output,0), COALESCE(tokens_reasoning,0)
+			FROM session_v2 WHERE id IN (` + strings.Join(ph, ",") + `)`
+		rows, err := db.Query(q, args...)
+		if err != nil {
+			continue
+		}
+		for rows.Next() {
+			var sid string
+			var inp, cr, cw, outp, reas int64
+			if rows.Scan(&sid, &inp, &cr, &cw, &outp, &reas) != nil {
+				continue
+			}
+			out[sid] = tokenTotals{context: inp + cr + cw, output: outp + reas}
+		}
+		rows.Close()
+	}
+	return out
+}
+
+// claudeSessionTokens sums token usage from Claude Code transcripts, deduped
+// by request/message id like the request-time parser.
+func claudeSessionTokens(sessions []string) map[string]tokenTotals {
+	dir := claudeProjectsDir()
+	if _, err := os.Stat(dir); err != nil || len(sessions) == 0 {
+		return nil
+	}
+	out := map[string]tokenTotals{}
+	for _, sid := range sessions {
+		matches, _ := filepath.Glob(filepath.Join(dir, "*", sid+".jsonl"))
+		if len(matches) == 0 {
+			continue
+		}
+		seen := map[string]bool{}
+		var tot tokenTotals
+		for _, file := range matches {
+			f, err := os.Open(file)
+			if err != nil {
+				continue
+			}
+			sc := bufio.NewScanner(f)
+			sc.Buffer(make([]byte, 64*1024), 8*1024*1024)
+			for sc.Scan() {
+				var rec struct {
+					Type      string `json:"type"`
+					Timestamp string `json:"timestamp"`
+					RequestID string `json:"requestId"`
+					Message   struct {
+						ID    string `json:"id"`
+						Usage struct {
+							InputTokens         int64 `json:"input_tokens"`
+							OutputTokens        int64 `json:"output_tokens"`
+							CacheCreationTokens int64 `json:"cache_creation_input_tokens"`
+							CacheReadTokens     int64 `json:"cache_read_input_tokens"`
+						} `json:"usage"`
+					} `json:"message"`
+				}
+				if json.Unmarshal(sc.Bytes(), &rec) != nil || rec.Type != "assistant" || rec.Timestamp == "" {
+					continue
+				}
+				key := rec.RequestID
+				if key == "" {
+					key = rec.Message.ID
+				}
+				if key == "" {
+					key = rec.Timestamp
+				}
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				u := rec.Message.Usage
+				tot.context += u.InputTokens + u.CacheCreationTokens + u.CacheReadTokens
+				tot.output += u.OutputTokens
+			}
+			f.Close()
+		}
+		if tot.context > 0 || tot.output > 0 {
+			out[sid] = tot
+		}
+	}
+	return out
+}
+
+func (s *Server) projectSessions(project string) []string {
+	rows, err := s.ST.DB.Query(`SELECT DISTINCT session FROM traces WHERE session<>'' AND (?='' OR project=?)`, project, project)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	set := map[string]bool{}
+	for rows.Next() {
+		var sid string
+		if rows.Scan(&sid) == nil && sid != "" {
+			set[sid] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for sid := range set {
+		out = append(out, sid)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	res := cumulativeStats{
 		Source: "opencode.db + claude transcripts",
@@ -260,6 +405,30 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 			"未匹配到请求记录的会话按 1 倍计，不计压缩/截断后的上下文丢失。",
 	}
 	traces := s.loadSavedTraces(project)
+	allSessions := s.projectSessions(project)
+	if len(allSessions) == 0 {
+		for _, tr := range traces {
+			if tr.session != "" {
+				allSessions = append(allSessions, tr.session)
+			}
+		}
+		sort.Strings(allSessions)
+	}
+	// Total token accounting covers every session that produced traces for the
+	// project (even before tokensave started compressing in that session).
+	ocTok := opencodeSessionTokens(allSessions)
+	clTok := claudeSessionTokens(allSessions)
+	for _, sid := range allSessions {
+		if t, ok := ocTok[sid]; ok {
+			res.ContextTokens += t.context
+			res.OutputTokens += t.output
+		} else if t, ok := clTok[sid]; ok {
+			res.ContextTokens += t.context
+			res.OutputTokens += t.output
+		}
+	}
+	res.TotalTokens = res.ContextTokens + res.OutputTokens
+
 	if len(traces) == 0 {
 		return res
 	}
@@ -277,8 +446,8 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	sort.Strings(sessions)
 	res.TotalSessions = len(sessions)
 
-	ocTimes, ocN := opencodeRequestTimes(sessions)
-	clTimes, clN := claudeRequestTimes(sessions)
+	ocTimes, ocN := opencodeRequestTimes(allSessions)
+	clTimes, clN := claudeRequestTimes(allSessions)
 	times := map[string][]int64{}
 	for sid, ts := range ocTimes {
 		times[sid] = ts
@@ -312,6 +481,9 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	res.Available = res.MatchedSessions > 0
 	if res.OneShotTokens > 0 {
 		res.AverageMultiplier = round1(float64(res.EstimatedTotalTokens) / float64(res.OneShotTokens))
+	}
+	if res.ContextTokens > 0 {
+		res.CumulativeSavedPct = round1(float64(res.EstimatedTotalTokens) * 100 / float64(res.ContextTokens))
 	}
 	return res
 }

@@ -181,6 +181,7 @@
             <span>单次处理原始输出 <b id="raw-bytes">—</b></span>
           </div>
           <div class="cum-line" id="cum-line" hidden></div>
+          <div class="cum-line" id="total-line" hidden></div>
         </div>
         <div class="channels" id="channels"></div>
       </article>
@@ -265,6 +266,18 @@
       } else {
         cumEl.hidden = true;
         cumEl.textContent = '';
+      }
+    }
+    const totalEl = $('total-line');
+    if (totalEl) {
+      const totalTok = Number(s.totalTokens || 0);
+      if (totalTok > 0) {
+        totalEl.hidden = false;
+        const pct = Number(s.cumulativeSavedPct || 0);
+        totalEl.innerHTML = `相关会话总 Token <b>${fmt(totalTok)}</b>（输入+缓存+输出${cumAvail ? ` · 累计节省占上下文 <b>${pct.toFixed(1)}%</b>` : ''}）`;
+      } else {
+        totalEl.hidden = true;
+        totalEl.textContent = '';
       }
     }
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];

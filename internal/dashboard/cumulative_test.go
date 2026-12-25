@@ -25,6 +25,14 @@ func TestCumulativeEstimate(t *testing.T) {
 	if _, err := db.Exec(`CREATE TABLE session_message(session_id TEXT, type TEXT, time_created INTEGER)`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.Exec(`CREATE TABLE session_v2(id TEXT, tokens_input INTEGER, tokens_output INTEGER,
+		tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	// ses_test usage: context = 100+900=1000, output+reasoning = 50+10=60.
+	if _, err := db.Exec(`INSERT INTO session_v2 VALUES('ses_test',100,50,10,900,0)`); err != nil {
+		t.Fatal(err)
+	}
 	const baseMs = int64(1_700_000_000_000)
 	for _, ts := range []int64{baseMs + 1000, baseMs + 5000, baseMs + 6000, baseMs + 9000} {
 		if _, err := db.Exec(`INSERT INTO session_message VALUES('ses_test','assistant',?)`, ts); err != nil {
@@ -46,10 +54,10 @@ func TestCumulativeEstimate(t *testing.T) {
 	if err := os.MkdirAll(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	lines := `{"type":"assistant","timestamp":"2026-12-25T10:00:00.000Z","requestId":"r0"}
-{"type":"assistant","timestamp":"2026-12-25T10:00:00.000Z","requestId":"r0"}
-{"type":"assistant","timestamp":"2026-12-25T10:00:05.000Z","requestId":"r1"}
-{"type":"assistant","timestamp":"2026-12-25T10:00:10.000Z","requestId":"r2"}
+	lines := `{"type":"assistant","timestamp":"2026-12-25T10:00:00.000Z","requestId":"r0","message":{"id":"m0","usage":{"input_tokens":100,"cache_read_input_tokens":400,"output_tokens":20}}}
+{"type":"assistant","timestamp":"2026-12-25T10:00:00.000Z","requestId":"r0","message":{"id":"m0","usage":{"input_tokens":100,"cache_read_input_tokens":400,"output_tokens":20}}}
+{"type":"assistant","timestamp":"2026-12-25T10:00:05.000Z","requestId":"r1","message":{"id":"m1","usage":{"input_tokens":50,"output_tokens":10}}}
+{"type":"assistant","timestamp":"2026-12-25T10:00:10.000Z","requestId":"r2","message":{"id":"m2","usage":{"input_tokens":30,"cache_creation_input_tokens":70,"output_tokens":5}}}
 {"type":"user","timestamp":"2026-12-25T10:00:11.000Z"}
 `
 	if err := os.WriteFile(filepath.Join(projDir, "claude-sess.jsonl"), []byte(lines), 0o644); err != nil {
@@ -85,6 +93,8 @@ func TestCumulativeEstimate(t *testing.T) {
 		SavedTokens                    int     `json:"savedTokens"`
 		EstimatedCumulativeSavedTokens int64   `json:"estimatedCumulativeSavedTokens"`
 		CumulativeMultiplier           float64 `json:"cumulativeMultiplier"`
+		TotalTokens                    int64   `json:"totalTokens"`
+		TotalContextTokens             int64   `json:"totalContextTokens"`
 		Cumulative                     struct {
 			Available       bool `json:"available"`
 			MatchedSessions int  `json:"matchedSessions"`
@@ -116,5 +126,9 @@ func TestCumulativeEstimate(t *testing.T) {
 	}
 	if chanCum != sum.EstimatedCumulativeSavedTokens {
 		t.Fatalf("channel cumulative sum %d != headline %d", chanCum, sum.EstimatedCumulativeSavedTokens)
+	}
+	// OpenCode ses_test: 1000 context + 60 output; Claude: 650 context + 35 output.
+	if sum.TotalContextTokens != 1650 || sum.TotalTokens != 1745 {
+		t.Fatalf("total tokens = %d (context %d), want 1745 (1650)", sum.TotalTokens, sum.TotalContextTokens)
 	}
 }
