@@ -64,6 +64,7 @@
   .save-body{margin-top:24px}
   .big-line{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .big{font:700 72px/.98 var(--mono);letter-spacing:-3px;font-variant-numeric:tabular-nums;color:var(--text)}
+  .big.long{font-size:52px;letter-spacing:-2px}
   .big small{font:500 15px var(--sans);letter-spacing:0;color:var(--muted);margin-left:8px}
   .rate-box{text-align:right;padding-bottom:5px}
   .rate-box small{display:block;color:var(--muted);font:11.5px var(--sans);margin-bottom:4px}
@@ -129,7 +130,7 @@
     header{padding:13px 16px}
     main{padding:22px 14px 28px}
     .card{padding:20px 16px}
-    .big{font-size:46px;letter-spacing:-2px}
+    .big,.big.long{font-size:38px;letter-spacing:-2px}
     .rate-box b{font-size:16px}
     .quality-body{gap:16px;flex-direction:column;align-items:stretch}
     .ring-wrap{margin:0 auto}
@@ -172,7 +173,7 @@
         <div class="save-body">
           <div class="big-line">
             <div class="big" id="saved">—</div>
-            <div class="rate-box"><small>整体节省率</small><b id="saved-rate">—</b></div>
+            <div class="rate-box"><small>单次压缩节省率</small><b id="saved-rate">—</b></div>
           </div>
           <div class="bar"><i id="bar"></i></div>
           <div class="bar-legend">
@@ -244,8 +245,13 @@
   }
 
   function render(s) {
-    // Savings card
-    $('saved').innerHTML = `${fmt(s.savedTokens)}<small>tokens</small>`;
+    // Savings card: headline is the cumulative multi-turn estimate when request
+    // history is available; one-shot tool-output savings shown underneath.
+    const cumAvail = !!(s.cumulative && s.cumulative.available);
+    const headline = cumAvail ? Number(s.estimatedCumulativeSavedTokens || 0) : Number(s.savedTokens || 0);
+    const headlineText = fmt(headline);
+    $('saved').classList.toggle('long', headlineText.length >= 9);
+    $('saved').innerHTML = `${headlineText}<small>tokens</small>`;
     const rate = Math.max(0, Math.min(100, Number(s.savingRatePct || 0)));
     $('saved-rate').textContent = `${rate.toFixed(1)}%`;
     $('bar').style.width = `${rate}%`;
@@ -253,9 +259,9 @@
     $('raw-bytes').textContent = bytes(s.rawBytesProcessed);
     const cumEl = $('cum-line');
     if (cumEl) {
-      if (s.cumulative && s.cumulative.available) {
+      if (cumAvail) {
         cumEl.hidden = false;
-        cumEl.innerHTML = `含多轮重发估算累计节省 <b>${fmt(s.estimatedCumulativeSavedTokens)}</b> tok（一次性节省 × 平均 ${Number(s.cumulativeMultiplier || 1).toFixed(1)}）`;
+        cumEl.innerHTML = `含多轮重发估算 · 一次性工具输出节省 <b>${fmt(s.savedTokens)}</b> tok · 同会话后续请求平均重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>`;
       } else {
         cumEl.hidden = true;
         cumEl.textContent = '';
