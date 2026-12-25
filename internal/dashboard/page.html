@@ -38,6 +38,9 @@
   .brand h1{margin:0;font-size:16px;font-weight:650;letter-spacing:-.1px;color:var(--text)}
   .brand p{margin:1px 0 0;font-size:12px;color:var(--muted)}
   .top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .proj-select{appearance:none;-webkit-appearance:none;padding:6px 28px 6px 11px;border-radius:9px;border:1px solid var(--border);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236e6e73' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;color:var(--text);font:12.5px var(--sans);cursor:pointer;transition:border-color .15s}
+  .proj-select:hover{border-color:#b9b9c0}
+  .proj-select:focus{outline:2px solid rgba(0,122,255,.25);outline-offset:1px}
   .live{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;border:1px solid var(--border-soft);background:var(--surface);color:var(--muted);font:11px var(--mono)}
   .live i{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2.2s ease-in-out infinite}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
@@ -145,6 +148,9 @@
       <div><h1>tokensave</h1><p>整体节省的 token 与大模型回答质量</p></div>
     </div>
     <div class="top-right">
+      <select class="proj-select" id="project-select" aria-label="选择项目">
+        <option value="all">全部项目</option>
+      </select>
       <span class="live"><i></i> live</span>
       <span id="stamp">—</span>
     </div>
@@ -225,6 +231,8 @@
   };
   const C = 2 * Math.PI * 50;
   let channelsExpanded = false;
+  let currentProject = 'all';
+  try { currentProject = localStorage.getItem('tokensave.project') || 'all'; } catch (e) {}
 
   function showError(msg) {
     const box = $('err');
@@ -307,7 +315,7 @@
       $('comp-acc').textContent = `${comp}%`;
       const model = Array.isArray(aq.model) ? aq.model.join(', ') : (aq.model || '');
       const when = aq.evaluatedAt ? new Date(aq.evaluatedAt).toLocaleString() : '';
-      $('quality-sub').innerHTML = `<b>${fmt(aq.questions || 0)}</b> 道 QA 题 · 模型 <b>${model}</b><br>评测时间 <b>${when}</b>`;
+      $('quality-sub').innerHTML = `<b>${fmt(aq.questions || 0)}</b> 道 QA 题 · 模型 <b>${model}</b><br>评测时间 <b>${when}</b>` + (currentProject !== 'all' ? '<br><span style="color:var(--dim)">回答质量为全局评测（不分项目）</span>' : '');
       ring.style.stroke = (d >= -2) ? 'var(--blue)' : (d >= -8 ? 'var(--amber)' : 'var(--red)');
     } else {
       ring.style.strokeDashoffset = String(C);
@@ -317,19 +325,42 @@
       $('quality-sub').innerHTML = '尚未运行回答质量评测，请执行 <code style="font-family:var(--mono)">python3 evals/quality_eval.py --fresh</code>';
     }
     const sc = s.scope || {};
-    if (sc.projectCount !== undefined) {
-      const names = Array.isArray(sc.projects) ? sc.projects.slice(0, 4).join(' / ') : '';
-      $('scope-projects').textContent = `覆盖 ${fmt(sc.projectCount)} 个项目${names ? '（' + names + (sc.projectCount > 4 ? '…' : '') + '）' : ''}`;
+    const sel = $('project-select');
+    if (Array.isArray(sc.projects)) {
+      const opts = ['all', ...sc.projects];
+      if (currentProject !== 'all' && !opts.includes(currentProject)) opts.push(currentProject);
+      const sig = opts.join('\u0000');
+      if (sel.dataset.sig !== sig) {
+        sel.innerHTML = '';
+        opts.forEach(v => {
+          const o = el('option', '', v === 'all' ? '全部项目' : v);
+          o.value = v;
+          sel.appendChild(o);
+        });
+        sel.dataset.sig = sig;
+      }
+      sel.value = currentProject;
+      $('scope-projects').textContent = currentProject === 'all'
+        ? `覆盖 ${fmt(sc.projectCount || 0)} 个项目`
+        : `当前项目 ${currentProject} · 全局覆盖 ${fmt(sc.projectCount || 0)} 个项目`;
     }
+    // Per-project view has no separate LLM eval yet; keep the global eval note visible.
+    const qMetaEl = $('quality-sub');
     $('stamp').textContent = 'updated ' + new Date(s.generatedAt).toLocaleTimeString();
   }
+
+  $('project-select').addEventListener('change', (e) => {
+    currentProject = e.target.value || 'all';
+    try { localStorage.setItem('tokensave.project', currentProject); } catch (err) {}
+    load();
+  });
 
   let loading = false;
   async function load() {
     if (loading) return;
     loading = true;
     try {
-      const r = await fetch('/api/summary?project=all', {cache: 'no-store'});
+      const r = await fetch('/api/summary?project=' + encodeURIComponent(currentProject), {cache: 'no-store'});
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       render(await r.json());
       showError(null);
