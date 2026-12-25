@@ -23,14 +23,16 @@ type ContextItem struct {
 	Tool  string `json:"tool"`
 	Text  string `json:"text"`
 	Label string `json:"label"`
+	Bytes int    `json:"bytes,omitempty"`
 }
 
 // ContextRequest is the batch payload for `tokensave hook opencode context`.
 type ContextRequest struct {
-	Session   string        `json:"session"`
-	Directory string        `json:"directory"`
-	Agent     string        `json:"agent"`
-	Items     []ContextItem `json:"items"`
+	Session    string        `json:"session"`
+	Directory  string        `json:"directory"`
+	Agent      string        `json:"agent"`
+	Items      []ContextItem `json:"items"`
+	Reasonings []ContextItem `json:"reasonings"`
 }
 
 // HandleContext compresses large historical tool outputs that were persisted
@@ -41,7 +43,7 @@ func HandleContext(st *store.Store, req ContextRequest) map[string]any {
 	result := map[string]any{}
 	items := map[string]any{}
 	result["items"] = items
-	if st == nil || len(req.Items) == 0 {
+	if st == nil || (len(req.Items) == 0 && len(req.Reasonings) == 0) {
 		return result
 	}
 	root := absRoot(req.Directory)
@@ -144,6 +146,30 @@ func HandleContext(st *store.Store, req ContextRequest) map[string]any {
 		}
 		now := time.Now()
 		traces.Record(st, traces.Meta{TraceID: tid, Session: req.Session, Project: project, Agent: agent, Tool: it.Tool, CallID: id},
+			traces.Span{SpanID: spanID, Name: "hook.after", StartNs: now.UnixNano(), EndNs: time.Now().UnixNano(), Attrs: attrs})
+	}
+	// Old assistant reasoning parts (stripped by the plugin from outgoing
+	// requests) are recorded as savings without indexing: reasoning is not
+	// needed for later turns and is not recoverable via ts_search.
+	for _, r := range req.Reasonings {
+		if r.Bytes <= 0 || r.ID == "" {
+			continue
+		}
+		tid := traces.DeriveTraceID(agent, req.Session, "reason:"+r.ID)
+		spanID := "reason-" + r.ID
+		var exists int
+		if st.DB.QueryRow(`SELECT 1 FROM trace_spans WHERE trace_id=? AND span_id=?`, tid, spanID).Scan(&exists) == nil {
+			continue
+		}
+		hc := BatchContext{Project: project, Root: root, Agent: agent, Session: req.Session, Tool: "reasoning", CallID: r.ID}
+		recordEvent(st, hc, "index", "context", "reasoning", true, 0, "stripped historical reasoning", r.Bytes, 0)
+		attrs := map[string]any{
+			"action": "replace", "tool": "reasoning", "input_bytes": r.Bytes, "returned_bytes": 0,
+			"saved_bytes": r.Bytes, "saved_tokens": r.Bytes / 4, "digest": true, "context_compress": true,
+			"reasoning_strip": true, "quality_score": 100, "quality_salient_pct": 100,
+		}
+		now := time.Now()
+		traces.Record(st, traces.Meta{TraceID: tid, Session: req.Session, Project: project, Agent: agent, Tool: "reasoning", CallID: r.ID},
 			traces.Span{SpanID: spanID, Name: "hook.after", StartNs: now.UnixNano(), EndNs: time.Now().UnixNano(), Attrs: attrs})
 	}
 	return result

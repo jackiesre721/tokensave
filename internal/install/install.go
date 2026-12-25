@@ -112,10 +112,39 @@ function ctxSetResult(c, out) {
 }
 
 const CTX_CACHE = new Map()
+const CTX_REASON_SEEN = new Set()
+
+function stripOldReasoning(e) {
+  const out = []
+  try {
+    const msgs = e.messages
+    const cutoff = Math.max(0, msgs.length - 4)
+    for (let mi = 0; mi < cutoff; mi++) {
+      const m = msgs[mi]
+      if (!m || m.role !== "assistant" || !Array.isArray(m.content)) continue
+      const kept = m.content.filter((c) => !(c && c.type === "reasoning"))
+      if (kept.length === 0 || kept.length === m.content.length) continue
+      for (let j = 0; j < m.content.length; j++) {
+        const c = m.content[j]
+        if (!c || c.type !== "reasoning") continue
+        const bytes = typeof c.text === "string" ? (typeof Buffer !== "undefined" ? Buffer.byteLength(c.text) : c.text.length) : 2
+        if (bytes <= 0) continue
+        const id = String(m.id || ("m" + mi)) + "_" + j
+        const key = id + ":" + bytes
+        if (CTX_REASON_SEEN.has(key)) continue
+        CTX_REASON_SEEN.add(key)
+        out.push({ id: id, tool: "reasoning", bytes: bytes, label: "reasoning" })
+      }
+      m.content = kept
+    }
+  } catch (err) {}
+  return out
+}
 
 function compressContext(e, base) {
   try {
     if (!e || !Array.isArray(e.messages)) return
+    const reasonings = stripOldReasoning(e)
     const calls = new Map()
     for (const m of e.messages) {
       const parts = m && Array.isArray(m.content) ? m.content : []
@@ -149,10 +178,10 @@ function compressContext(e, base) {
         CTX_CACHE.set(key, null)
       }
     }
-    if (!todo.length) return
+    if (!todo.length && !reasonings.length) return
     const res = runHook("context", {
       event: "context", session: e.sessionID, agent: e.agent || "opencode",
-      directory: base, items: todo,
+      directory: base, items: todo, reasonings: reasonings,
     })
     const gotItems = res && res.items ? res.items : {}
     for (const s of slots) {

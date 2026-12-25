@@ -218,3 +218,22 @@ func TestHandleContextCompressesHistoricalOutputsOnce(t *testing.T) {
 		t.Fatalf("expected positive saved tokens, got %d", saved)
 	}
 }
+
+func TestHandleContextRecordsReasoningStrip(t *testing.T) {
+	st := testStore(t)
+	dir := t.TempDir()
+	req := ContextRequest{Session: "s1", Directory: dir, Agent: "opencode",
+		Reasonings: []ContextItem{{ID: "m1_0", Tool: "reasoning", Bytes: 4000, Label: "reasoning"}}}
+	HandleContext(st, req)
+	var n, saved int
+	st.DB.QueryRow(`SELECT COUNT(*) FROM trace_spans WHERE json_extract(attrs,'$.reasoning_strip')=1`).Scan(&n)
+	st.DB.QueryRow(`SELECT COALESCE(SUM(CAST(json_extract(attrs,'$.saved_tokens') AS INTEGER)),0) FROM trace_spans WHERE json_extract(attrs,'$.reasoning_strip')=1`).Scan(&saved)
+	if n != 1 || saved != 1000 {
+		t.Fatalf("reasoning strip trace n=%d saved=%d, want 1/1000", n, saved)
+	}
+	HandleContext(st, req)
+	st.DB.QueryRow(`SELECT COUNT(*) FROM trace_spans WHERE json_extract(attrs,'$.reasoning_strip')=1`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("duplicate reasoning trace: %d", n)
+	}
+}

@@ -80,18 +80,19 @@ func projectName(root string) string {
 // returns the stdout JSON (empty string = no output).
 func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 	var in struct {
-		Event     string         `json:"event"`
-		Tool      string         `json:"tool"`
-		Session   string         `json:"session"`
-		CallID    string         `json:"callID"`
-		ID        string         `json:"id"`
-		MessageID string         `json:"messageID"`
-		AgentID   string         `json:"agentID"`
-		Args      map[string]any `json:"args"`
-		Output    any            `json:"output"`
-		Agent     string         `json:"agent"`
-		Directory string         `json:"directory"`
-		Items     []ContextItem  `json:"items"`
+		Event      string         `json:"event"`
+		Tool       string         `json:"tool"`
+		Session    string         `json:"session"`
+		CallID     string         `json:"callID"`
+		ID         string         `json:"id"`
+		MessageID  string         `json:"messageID"`
+		AgentID    string         `json:"agentID"`
+		Args       map[string]any `json:"args"`
+		Output     any            `json:"output"`
+		Agent      string         `json:"agent"`
+		Directory  string         `json:"directory"`
+		Items      []ContextItem  `json:"items"`
+		Reasonings []ContextItem  `json:"reasonings"`
 	}
 	_ = json.Unmarshal(raw, &in)
 	if event == "" {
@@ -117,7 +118,7 @@ func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 		}
 		out = HandleAfter(st, hc)
 	case "context":
-		out = HandleContext(st, ContextRequest{Session: in.Session, Directory: in.Directory, Agent: in.Agent, Items: in.Items})
+		out = HandleContext(st, ContextRequest{Session: in.Session, Directory: in.Directory, Agent: in.Agent, Items: in.Items, Reasonings: in.Reasonings})
 	case "system":
 		out = map[string]any{"text": SystemPrompt()}
 	default:
