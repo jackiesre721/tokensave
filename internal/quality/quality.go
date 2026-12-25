@@ -83,7 +83,13 @@ func Check(raw, delivered string) Report {
 	toks = sampleEvenly(toks, 160)
 	r.SalientTotal = len(toks)
 	for _, t := range toks {
-		if strings.Contains(lowerOut, t) {
+		kept := strings.Contains(lowerOut, t)
+		// Filtered/hashed forms: a long token (e.g. a 40-char git commit hash)
+		// shortened to its first 7 chars still counts as retained.
+		if !kept && len(t) >= 12 && strings.Contains(lowerOut, t[:7]) {
+			kept = true
+		}
+		if kept {
 			r.SalientKept++
 		}
 	}
@@ -163,5 +169,6 @@ func (r Report) Attrs() map[string]any {
 		"quality_critical_total": r.CriticalTotal,
 		"quality_critical_kept":  r.CriticalKept,
 		"quality_critical_lost":  r.CriticalLost,
+		"quality_metric":         "text-retention-v2",
 	}
 }

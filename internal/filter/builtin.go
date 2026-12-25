@@ -195,9 +195,25 @@ func gitDiff(raw string) string {
 }
 
 var commitRe = regexp.MustCompile(`^commit ([0-9a-f]{7,40})`)
+var commitHeaderRe = regexp.MustCompile(`(?m)^commit [0-9a-f]{7,40}`)
 
 func gitLog(raw string, max int) string {
 	var out []string
+	// `git log --oneline` (and similar compact formats) has no "commit <sha>"
+	// header; keep its lines instead of reporting "(no commits)".
+	if !commitHeaderRe.MatchString(raw) {
+		for _, l := range splitLines(raw) {
+			t := strings.TrimSpace(l)
+			if t != "" {
+				out = append(out, truncateRunes(t, 120))
+			}
+		}
+		if len(out) > max {
+			omitted := len(out) - max
+			out = append(out[:max], fmt.Sprintf("... (%d commits omitted)", omitted))
+		}
+		return strings.Join(out, "\n")
+	}
 	hash := ""
 	gotSubject := false
 	for _, l := range splitLines(raw) {
@@ -224,7 +240,7 @@ func gitLog(raw string, max int) string {
 		out = append(out, hash)
 	}
 	if len(out) == 0 {
-		return "(no commits)"
+		return strings.TrimSpace(raw)
 	}
 	if len(out) > max {
 		omitted := len(out) - max

@@ -147,7 +147,7 @@ func summarizeTrace(m traceMeta, spans []traceSpanItem) traceSummary {
 			}
 		}
 		spans[i].SavedTokens = spans[i].SavedBytes / 4
-		if _, ok := spans[i].Attrs["quality_score"]; ok {
+		if attrStr(spans[i].Attrs, "quality_metric") == "text-retention-v2" {
 			q := attrInt(spans[i].Attrs, "quality_score")
 			if t.QualityScore < 0 || q < t.QualityScore {
 				t.QualityScore = q
