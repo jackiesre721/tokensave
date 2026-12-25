@@ -278,12 +278,12 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		{
 			"stage": "filter", "label": "命令输出过滤", "events": g.Commands,
 			"rawBytes": g.RawBytes, "outputBytes": g.OutBytes, "savedBytes": g.SavedBytes,
-			"savedTokens": filterTok, "ratePct": channelRate(g.RawBytes, g.SavedBytes),
+			"totalTokens": g.RawBytes / 4, "savedTokens": filterTok, "ratePct": channelRate(g.RawBytes, g.SavedBytes),
 		},
 		{
 			"stage": "hook", "label": "Hook 大输出索引", "events": h.Events,
 			"rawBytes": h.RawBytes, "outputBytes": hookOut, "savedBytes": h.SavedBytes,
-			"savedTokens": hookTok, "ratePct": channelRate(h.RawBytes, h.SavedBytes),
+			"totalTokens": h.RawBytes / 4, "savedTokens": hookTok, "ratePct": channelRate(h.RawBytes, h.SavedBytes),
 		},
 	}
 	eventStage := func(stage, label, where string, whereArgs ...any) map[string]any {
@@ -301,7 +301,7 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		return map[string]any{
 			"stage": stage, "label": label, "events": n,
 			"rawBytes": raw, "outputBytes": out, "savedBytes": saved,
-			"savedTokens": saved / 4, "ratePct": channelRate(raw, saved),
+			"totalTokens": raw / 4, "savedTokens": saved / 4, "ratePct": channelRate(raw, saved),
 		}
 	}
 	breakdown = append(breakdown,

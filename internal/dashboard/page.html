@@ -73,8 +73,10 @@
   .bar>i{display:block;height:100%;width:0;border-radius:99px;background:var(--blue);transition:width .7s cubic-bezier(.22,1,.36,1)}
   .bar-legend{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:var(--muted);font-size:11.5px;flex-wrap:wrap}
   .bar-legend b{color:var(--text-2);font-family:var(--mono);font-weight:500}
-  .cum-line{margin-top:8px;color:var(--muted);font-size:11.5px;line-height:1.5}
-  .cum-line b{color:var(--text-2);font-family:var(--mono);font-weight:500}
+  .num-strip{margin-top:10px;display:flex;flex-wrap:wrap;gap:5px 16px;color:var(--muted);font-size:11.5px}
+  .num-strip span{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
+  .num-strip small{font:11px var(--sans);color:var(--dim)}
+  .num-strip b{color:var(--text-2);font-family:var(--mono);font-weight:500}
   .channels{margin-top:20px;display:flex;flex-direction:column;gap:10px}
   .more-btn{align-self:flex-start;margin-top:2px;padding:5px 11px;border-radius:8px;border:1px solid var(--border-soft);background:var(--surface);color:var(--muted);font:11.5px var(--sans);cursor:pointer;transition:border-color .15s,color .15s}
   .more-btn:hover{border-color:var(--border);color:var(--text)}
@@ -180,8 +182,7 @@
             <span>单次已减少 <b id="saved-bytes">—</b></span>
             <span>单次处理原始输出 <b id="raw-bytes">—</b></span>
           </div>
-          <div class="cum-line" id="cum-line" hidden></div>
-          <div class="cum-line" id="total-line" hidden></div>
+          <div class="num-strip" id="num-strip" hidden></div>
         </div>
         <div class="channels" id="channels"></div>
       </article>
@@ -258,27 +259,20 @@
     $('bar').style.width = `${rate}%`;
     $('saved-bytes').textContent = bytes(s.savedBytes);
     $('raw-bytes').textContent = bytes(s.rawBytesProcessed);
-    const cumEl = $('cum-line');
-    if (cumEl) {
-      if (cumAvail) {
-        cumEl.hidden = false;
-        cumEl.innerHTML = `含多轮重发估算 · 一次性工具输出节省 <b>${fmt(s.savedTokens)}</b> tok · 同会话后续请求平均重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>`;
-      } else {
-        cumEl.hidden = true;
-        cumEl.textContent = '';
+    const stripEl = $('num-strip');
+    if (stripEl) {
+      const items = [];
+      const add = (label, val) => items.push(`<span><small>${label}</small><b>${val}</b></span>`);
+      add('单次处理', `${fmt(Math.round(Number(s.rawBytesProcessed || 0) / 4))} tok`);
+      add('单次节省', `${fmt(s.savedTokens)} tok`);
+      if (cumAvail) add('累计', `${fmt(s.estimatedCumulativeSavedTokens)} tok`);
+      if (cumAvail) add('重发', `×${Number(s.cumulativeMultiplier || 1).toFixed(1)}`);
+      if (Number(s.totalTokens || 0) > 0) {
+        add('会话总 Token', fmt(s.totalTokens));
+        if (cumAvail) add('占上下文', `${Number(s.cumulativeSavedPct || 0).toFixed(1)}%`);
       }
-    }
-    const totalEl = $('total-line');
-    if (totalEl) {
-      const totalTok = Number(s.totalTokens || 0);
-      if (totalTok > 0) {
-        totalEl.hidden = false;
-        const pct = Number(s.cumulativeSavedPct || 0);
-        totalEl.innerHTML = `相关会话总 Token <b>${fmt(totalTok)}</b>（输入+缓存+输出${cumAvail ? ` · 累计节省占上下文 <b>${pct.toFixed(1)}%</b>` : ''}）`;
-      } else {
-        totalEl.hidden = true;
-        totalEl.textContent = '';
-      }
+      stripEl.innerHTML = items.join('');
+      stripEl.hidden = items.length === 0;
     }
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
     const ch = $('channels');
@@ -304,12 +298,10 @@
         flow.appendChild(document.createTextNode(' → '));
         flow.appendChild(el('b', '', bytes(out)));
         det.appendChild(flow);
+        const totalTok = Number(st.totalTokens || Math.round(raw / 4));
         const cumTok = Number(st.cumulativeSavedTokens || 0);
-        if (cumTok > 0) {
-          det.appendChild(el('span', '', `累计省 ${fmt(cumTok)} tok（单次 ${fmt(st.savedTokens || 0)}）`));
-        } else {
-          det.appendChild(el('span', '', `省 ${fmt(st.savedTokens || 0)} tok · ${bytes(saved)}`));
-        }
+        const tokText = `总 ${fmt(totalTok)} tok · 省 ${fmt(st.savedTokens || 0)} tok` + (cumTok > 0 ? ` · 累计 ${fmt(cumTok)} tok` : '');
+        det.appendChild(el('span', '', tokText));
       } else if (events > 0) {
         det.appendChild(el('span', '', `拦截 ${fmt(events)} 次 · 无原始字节基线`));
       } else {
