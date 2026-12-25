@@ -711,13 +711,14 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	if res.OneShotTokens > 0 {
 		res.AverageMultiplier = round1(float64(res.EstimatedTotalTokens) / float64(res.OneShotTokens))
 	}
-	// "Would-be" context without tokensave during the enabled window is
-	// actual post-activation context plus the cumulative saved tokens, so the
-	// ratio consistently answers "what share of post-activation context was
-	// saved" (never above 100%).
+	// Saved share of the post-activation total tokens (saved / total after
+	// activation), matching the "开启后总 Token" shown next to it.
 	if res.ActiveContextTokens > 0 {
-		would := float64(res.ActiveContextTokens + res.EstimatedTotalTokens)
-		res.CumulativeSavedPct = round1(float64(res.EstimatedTotalTokens) * 100 / would)
+		pct := float64(res.EstimatedTotalTokens) * 100 / float64(res.ActiveContextTokens)
+		if pct > 100 {
+			pct = 100
+		}
+		res.CumulativeSavedPct = round1(pct)
 	}
 	return res
 }
