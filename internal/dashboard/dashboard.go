@@ -60,6 +60,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+func round1(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
+
 func parseLimit(r *http.Request, def, max int) int {
 	n, err := strconv.Atoi(r.URL.Query().Get("limit"))
 	if err != nil || n <= 0 {
@@ -243,13 +245,27 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	filterTok := g.SavedTok
 	hookTok := h.SavedBytes / 4
+	savedBytes := g.SavedBytes + h.SavedBytes
+	rawBytesProcessed := g.RawBytes + h.RawBytes
+	rate := 0.0
+	if rawBytesProcessed > 0 {
+		rate = float64(savedBytes) * 100 / float64(rawBytesProcessed)
+	}
+	if rate < 0 {
+		rate = 0
+	}
+	if rate > 100 {
+		rate = 100
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"project":           label,
 		"generatedAt":       time.Now().UTC().Format(time.RFC3339),
 		"savedTokens":       filterTok + hookTok,
+		"savedBytes":        savedBytes,
+		"savingRatePct":     round1(rate),
 		"filterSavedTokens": filterTok,
 		"hookSavedTokens":   hookTok,
-		"rawBytesProcessed": g.RawBytes + h.RawBytes,
+		"rawBytesProcessed": rawBytesProcessed,
 		"qualityScore":      qual,
 		"qualityMin": func() int {
 			if qCount == 0 {

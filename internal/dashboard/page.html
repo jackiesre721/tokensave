@@ -21,6 +21,7 @@
   .green{color:var(--green)}.cyan{color:var(--cyan)}.amber{color:var(--amber)}.red{color:var(--red)}
   .sub{color:var(--muted);font-size:13px;line-height:1.7}
   .sub b{color:var(--text);font-family:var(--mono);font-weight:600}
+  .rate{display:inline-block;margin-top:10px;font:600 18px var(--mono);color:var(--green);background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.35);border-radius:10px;padding:5px 12px}
   footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:30px;color:var(--dim);font-size:11.5px;font-family:var(--mono)}
   footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--cyan)}
   @media(max-width:760px){main{padding:26px 14px 30px}.hero{grid-template-columns:1fr}.card{min-height:220px;padding:26px}.value{font-size:58px;letter-spacing:-2px}}
@@ -37,6 +38,7 @@
     <div class="card">
       <div class="label">已节省 Token</div>
       <div class="value green" id="saved">—</div>
+      <div class="rate" id="saved-rate">节省率 —</div>
       <div class="sub" id="saved-sub">—</div>
     </div>
     <div class="card">
@@ -61,7 +63,8 @@
       const s = await r.json();
       $('err').hidden = true;
       $('saved').innerHTML = `${fmt(s.savedTokens)}<small>tokens</small>`;
-      $('saved-sub').innerHTML = `过滤命令 <b>${fmt(s.filteredCommands)}</b> 条 · Hook 索引 <b>${fmt(s.hookIndexEvents)}</b> 次 · 处理原始输出 <b>${fmt(s.rawBytesProcessed)}</b> B`;
+      $('saved-rate').textContent = `节省率 ${Number(s.savingRatePct || 0).toFixed(1)}%`;
+      $('saved-sub').innerHTML = `过滤命令 <b>${fmt(s.filteredCommands)}</b> 条 · Hook 索引 <b>${fmt(s.hookIndexEvents)}</b> 次 · 处理原始输出 <b>${fmt(s.rawBytesProcessed)}</b> B · 已省 <b>${fmt(s.savedBytes)}</b> B`;
       const q = $('quality');
       const aq = s.answerQuality;
       if (aq && typeof aq.compressedAccuracyPct === 'number') {
