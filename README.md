@@ -137,6 +137,28 @@ python3 evals/quality_eval.py --fresh   # 报告写入 evals/reports/quality_eva
 
 三个场景自适应恢复触发均为 0 次（首轮全部答对），因此 FILTERED / HOOK / EXPLORE 的最终值与首轮一致。
 
+### Trace 回放门禁（真实语料）
+
+`evals/trace_quality_eval.py` 从本机 trace 数据库的 `sources` / `chunks_fts` 取真实工具输出（默认 `openidea`，按时间均匀抽样），自动抽取无歧义事实生成题目，同一模型（`claude --bare`，无工具）分别只给 RAW、压缩摘要、压缩摘要 + 一次 `ts_search` 检索来回答，正则判分。**准入标准：recovery 正确率不得低于 RAW**（`--tolerance` 默认 0pp），否则脚本以非零退出码失败。
+
+```bash
+python3 evals/trace_quality_eval.py                    # 当前默认 38% 摘要预算
+python3 evals/trace_quality_eval.py --digest-pct 30    # 预算实验（TOKENSAVE_DIGEST_PCT）
+python3 evals/trace_quality_eval.py --dry-run          # 只生成题目和上下文，不调 LLM
+```
+
+最近一次结果（30 题 / 21 个真实输出，`zhipu/glm-5.3[1m]`，2026-12-25）：
+
+| 条件 | 摘要预算 | 正确率 | 上下文总字节 | 输入 tokens |
+|---|---|---:|---:|---:|
+| RAW | — | 86.7% (26/30) | 217,473 | 62,266 |
+| 压缩摘要 | 38% | 50.0% (15/30) | 80,136 | 25,917 |
+| 压缩摘要 + `ts_search` 恢复 | 38% | **93.3% (28/30)** | 109,160 | 34,218 |
+| 压缩摘要 + `ts_search` 恢复 | 34% | 90.0% (27/30) | 100,595 | 32,003 |
+| 压缩摘要 + `ts_search` 恢复 | 30% | 83.3% (25/30) → 门禁失败 | 92,175 | 29,886 |
+
+结论：38% 预算通过门禁且留有安全余量，因此保留为默认；30% 会出现恢复到不了的题，不采用。摘要选行已升级为**覆盖率最大化 + 命令意图加权**（命令/路径中的标识符命中的行权重更高）。
+
 优化前的问题与修复：
 
 - **过滤摘要丢信息**：`go test` 摘要丢了测试名和 `[no test files]` 包列表，`grep` 丢了部分匹配行。现保留每个包的测试名（和失败详情）、grep 的所有文件/行号（函数签名压缩为 `路径:行号: func 名称`）。

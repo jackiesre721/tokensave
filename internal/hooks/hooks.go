@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -205,7 +206,15 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	// the previous sampler: on the real openidea trace corpus, 38% of input
 	// scores higher than the old digest at 50% while returning ~26% fewer
 	// bytes. Scale the budget accordingly.
-	if target := len(text) * 38 / 100; target < inlineBudget {
+	// TOKENSAVE_DIGEST_PCT overrides the 38% budget for offline tuning
+	// (evals/trace_quality_eval.py sweeps it against real trace replays).
+	pct := 38
+	if v := os.Getenv("TOKENSAVE_DIGEST_PCT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 10 && n <= 90 {
+			pct = n
+		}
+	}
+	if target := len(text) * pct / 100; target < inlineBudget {
 		inlineBudget = target
 	}
 	if inlineBudget < 1200 {
@@ -217,7 +226,7 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	// script producing a mixed report/log), intent ranking cannot pick chunks;
 	// inject an extractive digest of all chunks instead of only chunk 0.
 	addDigest := func() bool {
-		if digest := index.CoverageDigest(chunks, inlineBudget-180); digest != "" {
+		if digest := index.CoverageDigestWithIntent(chunks, inlineBudget-180, intent); digest != "" {
 			fmt.Fprintf(&b, "[tokensave] digest (representative lines from every chunk; use ts_search for exact context)\n%s\n", digest)
 			return true
 		}

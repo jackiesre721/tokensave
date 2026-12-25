@@ -9,6 +9,7 @@ import (
 	"math"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -231,6 +232,18 @@ func Search(st *store.Store, o SearchOpts) (SearchResult, error) {
 		o.Offset = 0
 	}
 	res := SearchResult{}
+	// Source filter arrives as "sN" / "N"; compare as an integer id because
+	// FTS5 UNINDEXED columns have no affinity and would never match a string.
+	var sourceID int64
+	if o.Source != "" {
+		raw := strings.TrimPrefix(strings.TrimSpace(o.Source), "s")
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n <= 0 {
+			res.TookMs = time.Since(t0).Milliseconds()
+			return res, nil
+		}
+		sourceID = n
+	}
 	tokens := Tokenize(strings.Join(o.Queries, " "))
 	if len(tokens) == 0 {
 		res.TookMs = time.Since(t0).Milliseconds()
@@ -250,18 +263,18 @@ func Search(st *store.Store, o SearchOpts) (SearchResult, error) {
 			cur.score += 1.0 / (RRFK + float64(rank+1))
 		}
 	}
-	porter, err := queryPorter(st, o, tokens, 60)
+	porter, err := queryPorter(st, o, tokens, 60, sourceID)
 	if err != nil {
 		return res, err
 	}
 	fuse(porter)
-	tri, err := queryTrigram(st, o, tokens, 60)
+	tri, err := queryTrigram(st, o, tokens, 60, sourceID)
 	if err == nil {
 		fuse(tri)
 	}
 	if len(fused) == 0 {
 		// last resort substring scan for short / CJK queries
-		like, err := queryLike(st, o, tokens, 60)
+		like, err := queryLike(st, o, tokens, 60, sourceID)
 		if err == nil {
 			fuse(like)
 		}
@@ -306,7 +319,7 @@ func Search(st *store.Store, o SearchOpts) (SearchResult, error) {
 	return res, nil
 }
 
-func queryPorter(st *store.Store, o SearchOpts, tokens []string, limit int) ([]chunkRow, error) {
+func queryPorter(st *store.Store, o SearchOpts, tokens []string, limit int, sourceID int64) ([]chunkRow, error) {
 	q := BuildFTSQuery(tokens)
 	sqlStr := `SELECT f.source_id, f.session, f.ord, f.title, COALESCE(s.kind,''), f.body, bm25(chunks_fts, 4.0, 1.0)
 		FROM chunks_fts f LEFT JOIN sources s ON s.id = f.source_id
@@ -320,16 +333,16 @@ func queryPorter(st *store.Store, o SearchOpts, tokens []string, limit int) ([]c
 		sqlStr += ` AND f.session=?`
 		args = append(args, o.Session)
 	}
-	if o.Source != "" {
+	if sourceID > 0 {
 		sqlStr += ` AND f.source_id=?`
-		args = append(args, o.Source)
+		args = append(args, sourceID)
 	}
 	sqlStr += ` ORDER BY bm25(chunks_fts, 4.0, 1.0) LIMIT ?`
 	args = append(args, limit)
 	return queryChunkRows(st, sqlStr, args...)
 }
 
-func queryTrigram(st *store.Store, o SearchOpts, tokens []string, limit int) ([]chunkRow, error) {
+func queryTrigram(st *store.Store, o SearchOpts, tokens []string, limit int, sourceID int64) ([]chunkRow, error) {
 	// only terms with >=3 runes work for trigram
 	var terms []string
 	for _, t := range tokens {
@@ -353,16 +366,16 @@ func queryTrigram(st *store.Store, o SearchOpts, tokens []string, limit int) ([]
 		sqlStr += ` AND f.session=?`
 		args = append(args, o.Session)
 	}
-	if o.Source != "" {
+	if sourceID > 0 {
 		sqlStr += ` AND f.source_id=?`
-		args = append(args, o.Source)
+		args = append(args, sourceID)
 	}
 	sqlStr += ` ORDER BY bm25(chunks_tri) LIMIT ?`
 	args = append(args, limit)
 	return queryChunkRows(st, sqlStr, args...)
 }
 
-func queryLike(st *store.Store, o SearchOpts, tokens []string, limit int) ([]chunkRow, error) {
+func queryLike(st *store.Store, o SearchOpts, tokens []string, limit int, sourceID int64) ([]chunkRow, error) {
 	conds := make([]string, 0, len(tokens))
 	args := []any{}
 	for _, t := range tokens {
@@ -381,9 +394,9 @@ func queryLike(st *store.Store, o SearchOpts, tokens []string, limit int) ([]chu
 		sqlStr += ` AND f.session=?`
 		args = append(args, o.Session)
 	}
-	if o.Source != "" {
+	if sourceID > 0 {
 		sqlStr += ` AND f.source_id=?`
-		args = append(args, o.Source)
+		args = append(args, sourceID)
 	}
 	sqlStr += ` LIMIT ?`
 	args = append(args, limit)

@@ -103,3 +103,25 @@ func TestCoverageDigestBeatsScoreAtSameBudget(t *testing.T) {
 		t.Fatalf("coverage digest retains fewer distinct tokens: %d < %d", count(cov), count(base))
 	}
 }
+
+func TestCoverageDigestWithIntentPrioritisesCommandTarget(t *testing.T) {
+	var lines []string
+	for i := 0; i < 200; i++ {
+		lines = append(lines, fmt.Sprintf("handler_%d: processed item_%d with latency_%dms", i, i*3, i+7))
+	}
+	lines[120] = "const projectTree: Scenario = { id: \"projectTree\", run: expandAndScrollProjectTree };"
+	text := strings.Join(lines, "\n")
+	chunks := []Chunk{{Ord: 0, Text: text, Bytes: len(text)}}
+	budget := len(text) / 3
+	generic := CoverageDigest(chunks, budget)
+	intent := CoverageDigestWithIntent(chunks, budget, `cd /Users/richie/openidea && grep -n "projectTree" -A90 perf/scenarios.ts`)
+	if !strings.Contains(intent, "projectTree") {
+		t.Fatalf("intent digest dropped the target line:\n%s", intent)
+	}
+	if len(generic) > 0 && strings.Contains(generic, "expandAndScrollProjectTree") && strings.Contains(generic, "Scenario") {
+		t.Logf("generic digest also kept target (fine): %d bytes", len(generic))
+	}
+	if len(intent) > budget {
+		t.Fatalf("intent digest exceeds budget: %d > %d", len(intent), budget)
+	}
+}

@@ -49,12 +49,46 @@ type coverCand struct {
 	chosen   bool
 }
 
-// CoverageDigest returns an extractive digest within budgetBytes that maximises
-// distinct salient-token coverage.
+// intentWords extracts meaningful keywords from the tool command / file path
+// so the digest can prioritise lines relevant to what the agent asked for.
+var intentWordRe = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_$]{2,}`)
+var intentStop = map[string]bool{
+	"the": true, "and": true, "for": true, "cat": true, "sed": true, "awk": true,
+	"grep": true, "head": true, "tail": true, "nl": true, "ls": true, "find": true,
+	"cd": true, "rg": true, "wc": true, "sort": true, "uniq": true, "git": true,
+	"users": true, "src": true, "perf": true, "dist": true, "node": true, "modules": true,
+	"include": true, "exclude": true, "max": true, "min": true, "print": true,
+}
+
+func IntentWords(intent string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range intentWordRe.FindAllString(intent, -1) {
+		lw := strings.ToLower(w)
+		if intentStop[lw] || len(lw) < 4 || len(lw) > 40 {
+			continue
+		}
+		// Pure numeric tokens (line ranges etc.) do not identify lines.
+		if lw[0] >= '0' && lw[0] <= '9' {
+			continue
+		}
+		out[lw] = true
+	}
+	return out
+}
+
+// CoverageDigest runs CoverageDigestWithIntent without command intent.
 func CoverageDigest(chunks []Chunk, budgetBytes int) string {
+	return CoverageDigestWithIntent(chunks, budgetBytes, "")
+}
+
+// CoverageDigestWithIntent returns an extractive digest within budgetBytes
+// that maximises distinct salient-token coverage, boosting lines that match
+// keywords from the tool command / path (the agent's intent).
+func CoverageDigestWithIntent(chunks []Chunk, budgetBytes int, intent string) string {
 	if len(chunks) == 0 || budgetBytes <= 0 {
 		return ""
 	}
+	intentWords := IntentWords(intent)
 	for i := range chunks {
 		chunks[i].Text = collapseExactRuns(chunks[i].Text)
 	}
@@ -155,6 +189,21 @@ func CoverageDigest(chunks []Chunk, budgetBytes int) string {
 		}
 		if c.critical {
 			g *= 2
+		}
+		if len(intentWords) > 0 {
+			hits := 0
+			for _, t := range c.tokens {
+				if intentWords[t] {
+					hits++
+				}
+			}
+			if hits > 0 {
+				boost := 1.5 + 0.5*float64(hits)
+				if boost > 3 {
+					boost = 3
+				}
+				g *= boost
+			}
 		}
 		return g
 	}

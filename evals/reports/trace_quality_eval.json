@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "evaluatedAt": "2026-12-25T03:11:34Z",
+  "benchmark": "evals/trace_quality_eval.py",
+  "project": "openidea",
+  "model_requested": "haiku",
+  "digestPct": 38,
+  "questions": 30,
+  "sources": [
+    {
+      "id": 47,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '1,240p' perf/scenarios.ts",
+      "bytes": 9387,
+      "facts": 4
+    },
+    {
+      "id": 48,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '600,710p' src/features/run/ConsoleView.tsx",
+      "bytes": 4275,
+      "facts": 1
+    },
+    {
+      "id": 50,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '1,260p' src/ui/Scrollbar.tsx",
+      "bytes": 10363,
+      "facts": 1
+    },
+    {
+      "id": 51,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '220,345p' src/ui/Tree.tsx",
+      "bytes": 4774,
+      "facts": 1
+    },
+    {
+      "id": 52,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '60,190p' src/ui/Scrollbar.tsx && sed -n '190,300p' src/ui/Scrollbar.tsx",
+      "bytes": 8835,
+      "facts": 1
+    },
+    {
+      "id": 54,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '70,175p' src/ui/Scrollbar.tsx",
+      "bytes": 4573,
+      "facts": 1
+    },
+    {
+      "id": 55,
+      "project": "openidea",
+      "label": "/Users/richie/openidea/src/ui/Tree.tsx",
+      "bytes": 6774,
+      "facts": 1
+    },
+    {
+      "id": 57,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && ls target/perf/dist-unminified/assets | grep '^ui-' | head && f=$(ls target/perf/dist-unminified/assets/ui-*.js | head -1); echo $f; sed -n '9125,9155p' \"$f\"; echo ----; sed -n '9950,10000p' \"$f\"; echo ----; sed -n '10025,10055p' \"$f\"",
+      "bytes": 4770,
+      "facts": 3
+    },
+    {
+      "id": 58,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && grep -n \"projectTree\" -A90 perf/scenarios.ts | head -160",
+      "bytes": 8393,
+      "facts": 3
+    },
+    {
+      "id": 59,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && grep -n \"useVirtualizer\\|measureElement\\|observeElementRect\\|scrollTo\" src/ui/Tree.tsx | head -40 && sed -n '335,520p' src/ui/Tree.tsx",
+      "bytes": 9120,
+      "facts": 10
+    },
+    {
+      "id": 61,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '1,230p' src/ui/Tooltip.tsx",
+      "bytes": 9200,
+      "facts": 2
+    },
+    {
+      "id": 62,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=30 && NR<=110' src/ui/Tooltip.tsx; echo ----; awk 'NR>=145 && NR<=200' src/ui/Tooltip.tsx",
+      "bytes": 5428,
+      "facts": 2
+    },
+    {
+      "id": 65,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=320 && NR<=430 {printf \"%d: %s\\n\", NR, $0}' src/features/vcs/log/CommitList.tsx; echo ----; awk 'NR>=600 && NR<=760 {printf \"%d: %s\\n\", NR, $0}' src/features/vcs/log/CommitList.tsx",
+      "bytes": 12908,
+      "facts": 2
+    },
+    {
+      "id": 68,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && cat src/ui/useConsoleSelection.ts | head -220",
+      "bytes": 9203,
+      "facts": 1
+    },
+    {
+      "id": 69,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && grep -n \"const consoleOutput\" -A120 perf/scenarios.ts | head -190",
+      "bytes": 5935,
+      "facts": 5
+    },
+    {
+      "id": 71,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=100 && NR<=215 {printf \"%d: %s\\n\", NR, $0}' src/ui/Tooltip.tsx; echo ====; awk 'NR>=640 && NR<=670 {printf \"%d: %s\\n\", NR, $0}' src/features/vcs/log/CommitList.tsx",
+      "bytes": 6314,
+      "facts": 1
+    },
+    {
+      "id": 73,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=35 && NR<=95 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; awk 'NR>=1315 && NR<=1360 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx",
+      "bytes": 5788,
+      "facts": 4
+    },
+    {
+      "id": 77,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && grep -n \"levels\" -B2 -A3 src/features/run/ConsoleView.tsx | head -25 && grep -n \"interface ConsoleViewProps\" -A65 src/features/run/ConsoleView.tsx | head -80",
+      "bytes": 3504,
+      "facts": 1
+    },
+    {
+      "id": 78,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && grep -n \"foldFrom\" -B15 -A100 src/features/run/ConsoleView.tsx | head -160",
+      "bytes": 6345,
+      "facts": 1
+    },
+    {
+      "id": 79,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=285 && NR<=430 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; grep -rn \"foldPatterns\" src --include='*.ts' --include='*.tsx' | head -20",
+      "bytes": 7331,
+      "facts": 1
+    },
+    {
+      "id": 80,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=335 && NR<=385 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; grep -rn \"foldPatterns\" src/platform src/features/settings --include='*.ts' --include='*.tsx' | head -15",
+      "bytes": 3252,
+      "facts": 1
+    }
+  ],
+  "conditions": {
+    "raw": {
+      "questions": 30,
+      "passed": 26,
+      "accuracy_pct": 86.7,
+      "context_bytes_total": 217473,
+      "input_tokens_total": 62266,
+      "output_tokens_total": 5184,
+      "cost_usd": 0.42941
+    },
+    "compressed": {
+      "questions": 30,
+      "passed": 15,
+      "accuracy_pct": 50.0,
+      "context_bytes_total": 80136,
+      "input_tokens_total": 25917,
+      "output_tokens_total": 4779,
+      "cost_usd": 0.242076
+    },
+    "recovery": {
+      "questions": 30,
+      "passed": 28,
+      "accuracy_pct": 93.3,
+      "context_bytes_total": 109160,
+      "input_tokens_total": 34218,
+      "output_tokens_total": 4376,
+      "cost_usd": 0.261698
+    }
+  },
+  "keptPct": {
+    "compressed": 36.8,
+    "recovery": 50.2
+  },
+  "recoveryHitsPct": 100.0,
+  "rawMinusRecoveryPp": -6.6,
+  "gate": {
+    "tolerancePp": 0.0,
+    "passed": true
+  },
+  "notRestoredQuestions": [],
+  "elapsedS": 17.3,
+  "notes": "Trace replay: facts auto-extracted from real tokensave sources; same model (claude --bare, no tools) answers raw / compressed / compressed+ts_search. Deterministic regex grading. Gate fails if recovery accuracy drops below raw."
+}

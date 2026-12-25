@@ -1,6 +1,7 @@
 package index
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -63,10 +64,16 @@ func TestIndexSearchAndPick(t *testing.T) {
 	if len(res.Hits) == 0 {
 		t.Fatalf("substring/trigram search found nothing")
 	}
-	// source filter
+	// source filter: matching "sN" must actually find the chunk (regression:
+	// FTS5 source_id is UNINDEXED and compared as text, never matching ints),
+	// and a non-matching id must return nothing.
 	res, _ = Search(st, SearchOpts{Queries: []string{"Falcon"}, Project: "proj", Source: "s999", Limit: 5})
 	if len(res.Hits) != 0 {
 		t.Fatalf("source filter ignored: %+v", res.Hits)
+	}
+	res, _ = Search(st, SearchOpts{Queries: []string{"Falcon"}, Project: "proj", Source: "s" + strconv.FormatInt(src.SourceID, 10), Limit: 5})
+	if len(res.Hits) == 0 || !strings.Contains(res.Hits[0].Snippet, "Falcon") {
+		t.Fatalf("source filter with matching id failed: %+v", res.Hits)
 	}
 	// session isolation
 	res, _ = Search(st, SearchOpts{Queries: []string{"ZEBRA-42"}, Project: "proj", Session: "other", Limit: 5})
