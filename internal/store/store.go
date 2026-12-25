@@ -351,3 +351,51 @@ func (s *Store) Mu() *sync.Mutex { return &s.mu }
 
 // EnsureDir is a small helper used by tests and installers.
 func EnsureDir(path string) error { return os.MkdirAll(filepath.Dir(path), 0o755) }
+
+// HookStats summarizes PostToolUse/After indexing events (kind='index').
+// SavedBytes is a conservative count of bytes removed from model context:
+// replaced outputs count raw-returned ; pointer-only or future events count
+// the recorded returned bytes directly.
+type HookStats struct {
+	Events     int     `json:"events"`
+	RawBytes   int     `json:"rawBytes"`
+	SavedBytes int     `json:"savedBytes"`
+	Pct        float64 `json:"pct"`
+}
+
+func (s *Store) HookStats(project string) HookStats {
+	q := `SELECT COUNT(*), COALESCE(SUM(raw_bytes),0),
+		COALESCE(SUM(CASE WHEN raw_bytes > COALESCE(returned_bytes,0)
+			THEN raw_bytes - COALESCE(returned_bytes,0) ELSE 0 END),0)
+		FROM events WHERE kind='index'`
+	var args []any
+	if project != "" {
+		q += ` AND project=?`
+		args = append(args, project)
+	}
+	var h HookStats
+	_ = s.DB.QueryRow(q, args...).Scan(&h.Events, &h.RawBytes, &h.SavedBytes)
+	if h.RawBytes > 0 {
+		h.Pct = float64(h.SavedBytes) * 100 / float64(h.RawBytes)
+	}
+	return h
+}
+
+// SourceStats summarizes chunk-indexed data available to ts_search.
+type SourceStats struct {
+	Sources int `json:"sources"`
+	Bytes   int `json:"bytes"`
+	Chunks  int `json:"chunks"`
+}
+
+func (s *Store) SourceStats(project string) SourceStats {
+	q := `SELECT COUNT(*), COALESCE(SUM(bytes),0), COALESCE(SUM(chunks),0) FROM sources`
+	var args []any
+	if project != "" {
+		q += ` WHERE project=?`
+		args = append(args, project)
+	}
+	var st SourceStats
+	_ = s.DB.QueryRow(q, args...).Scan(&st.Sources, &st.Bytes, &st.Chunks)
+	return st
+}

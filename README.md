@@ -83,7 +83,7 @@ tokensave explore [--max-files N] <query...>
 tokensave hook opencode|claude [Event]      # 读 stdin JSON
 tokensave mcp [--project P] [--root DIR] [--agent A] [--session S]
 tokensave acp status|compress|decompress [...]
-tokensave gain [--json]             # 本项目的命令节省统计
+tokensave gain [--all] [--json]     # 节省统计（过滤命令 + Hook 索引节省 + 可搜索索引规模）
 tokensave install|init [--opencode] [--claude] [--dry-run] [--bin PATH]
 tokensave doctor
 ```
@@ -144,6 +144,23 @@ python3 evals/quality_eval.py --fresh   # 报告写入 evals/reports/quality_eva
 
 - 评测用同模型同题对比 RAW / 压缩 / 自适应，回答仅依据 CONTEXT，regex 判分，无工具/无 hooks/无项目设置；测的是“上下文压缩对回答质量的影响”，真实宿主多轮工具调用质量仍需按项目抽题对比。
 - 测试报告是合成基准（固定事实埋在 go test/grep 输出和 ops 报告里），Digest 摘要对含高信息量代表行的输出效果最好；它提高压缩上下文的召回率，但不承诺任意输出都能无损保留全部细节，真实任务可看 accuracy + 证据覆盖率 + 恢复触发率。
+
+## 如何看到效果
+
+```bash
+tokensave doctor          # 安装状态、db、当前项目统计与全库汇总
+tokensave gain --all      # 实际节省：过滤命令 + Hook 输出索引；含可被 ts_search 检索的索引规模
+tokensave gain --all --json
+tokensave graph status    # 代码图：文件/节点/边
+```
+
+在 OpenCode / Claude Code 会话里可以直接观察：
+
+- 工具大输出会被替换为 `[tokensave] output indexed as source sN · … · digest … more: ts_search(...)`；被过滤的命令会带 `tokensave recall <hash>` 提示，`tokensave recall <hash>` 可取回原文。
+- 请求代码问题时让 agent 调用 `ts_explore({query})`，再跑 `tokensave graph status` 或 `ts_stats` 看代码图/索引/事件。
+- 复现整套效果指标：`python3 evals/quality_eval.py --fresh`，或直接看 `evals/reports/quality_report.md`（同模型同题对比 RAW / 压缩 / 恢复的正确率与 token）。
+
+> 本机旧版插件曾把 Hook 事件记到启动目录（`richie`）而不是仓库目录，因此按项目执行 `tokensave gain` 可能只看到命令过滤；`tokensave gain --all` 会汇总全部项目，新版插件已在 `execute.before/after` 中传递项目目录，重启 OpenCode 后新事件会正确归属。
 
 ## 开发
 

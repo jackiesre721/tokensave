@@ -183,13 +183,16 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	}
 	fmt.Fprintf(&b, "more: ts_search({queries:[intent], source:%q})", sid)
 	out := b.String()
-	recordEvent(st, hc, "index", sid, label, true, 0, "indexed "+itoa(src.Bytes)+" bytes into "+itoa(src.Chunks)+" chunks", len(text), len(out))
 	res := map[string]any{"action": "allow"}
+	returned := len(out)
 	if len(out) < len(text) {
 		res = map[string]any{"action": "replace", "output": out, "context": out}
 	} else {
-		res = map[string]any{"action": "allow", "context": fmt.Sprintf("[tokensave] output also indexed as source %s (%d bytes, %d chunks); use ts_search({queries:[...], source:%q}).", sid, src.Bytes, src.Chunks, sid)}
+		ptr := fmt.Sprintf("[tokensave] output also indexed as source %s (%d bytes, %d chunks); use ts_search({queries:[...], source:%q}).", sid, src.Bytes, src.Chunks, sid)
+		returned = len(ptr)
+		res = map[string]any{"action": "allow", "context": ptr}
 	}
+	recordEvent(st, hc, "index", sid, label, true, 0, "indexed "+itoa(src.Bytes)+" bytes into "+itoa(src.Chunks)+" chunks", len(text), returned)
 	return res
 }
 

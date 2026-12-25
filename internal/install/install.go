@@ -75,16 +75,34 @@ function injectSystem(payload) {
   payload.system.push({ type: "text", text: SYSTEM })
 }
 
+function projectDir(ctx) {
+  try {
+    const c = ctx || {}
+    const loc = c.location || {}
+    const cand =
+      c.directory || c.cwd || c.worktree ||
+      loc.directory || loc.cwd || loc.root || loc.worktree ||
+      (c.project && (c.project.directory || c.project.root)) ||
+      (c.app && c.app.directory) || ""
+    return typeof cand === "string" ? cand : ""
+  } catch {
+    return ""
+  }
+}
+
 const TokensaveOpenCodePlugin = {
   id: "tokensave",
 
   // OpenCode 2.x entrypoint.
   async setup(ctx) {
+    const base = projectDir(ctx)
     try {
       await ctx?.tool?.hook?.("execute.before", (e) => {
         if (!e || !e.tool) return
         const res = runHook("before", {
-          event: "before", tool: e.tool, session: e.sessionID, args: e.input || {},
+          event: "before", tool: e.tool, session: e.sessionID,
+          args: (e.input && typeof e.input === "object") ? e.input : {},
+          directory: base,
         })
         if (!res) return
         if (res.action === "rewrite" && res.args && typeof res.args.command === "string" && e.input && typeof e.input === "object") {
@@ -101,6 +119,7 @@ const TokensaveOpenCodePlugin = {
           event: "after", tool: e.tool, session: e.sessionID,
           args: (e.input && typeof e.input === "object") ? e.input : {},
           output: { output: text },
+          directory: base,
         })
         if (res && res.action === "replace" && typeof res.output === "string") {
           e.result.content = [{ type: "text", text: res.output }]
@@ -116,7 +135,7 @@ const TokensaveOpenCodePlugin = {
 
   // OpenCode 1.x (>= 1.18.29) entrypoint.
   async server(ctx) {
-    const base = (ctx && (ctx.directory || ctx.worktree)) || ""
+    const base = projectDir(ctx)
     return {
       "tool.execute.before": async (input, output) => {
         const args = (output && output.args) || {}

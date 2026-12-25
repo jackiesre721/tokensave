@@ -305,6 +305,7 @@ func cmdRewrite(args []string) int {
 func cmdGain(args []string) int {
 	fs := flag.NewFlagSet("gain", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "print JSON")
+	all := fs.Bool("all", false, "aggregate across all projects")
 	_ = fs.Parse(args)
 	st, err := openStore()
 	if err != nil {
@@ -313,20 +314,45 @@ func cmdGain(args []string) int {
 	}
 	defer st.Close()
 	env := cliEnv("")
-	g, err := st.Gain(env.Project)
+	project := env.Project
+	label := "project " + project
+	if *all {
+		project = ""
+		label = "all projects"
+	}
+	g, err := st.Gain(project)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	hs := st.HookStats(project)
+	ss := st.SourceStats(project)
+	rc := st.RecallCount()
 	if *asJSON {
-		b, _ := json.MarshalIndent(g, "", "  ")
+		out := struct {
+			store.GainSummary
+			Project       string            `json:"project"`
+			HookIndex     store.HookStats   `json:"hookIndex"`
+			Sources       store.SourceStats `json:"sources"`
+			RecallEntries int               `json:"recallEntries"`
+		}{g, func() string {
+			if *all {
+				return "all"
+			}
+			return env.Project
+		}(), hs, ss, rc}
+		b, _ := json.MarshalIndent(out, "", "  ")
 		fmt.Println(string(b))
 		return 0
 	}
-	fmt.Printf("tokensave gain — project %s\n", env.Project)
-	fmt.Printf("  commands filtered : %v\n", g.Commands)
-	fmt.Printf("  bytes raw → out   : %v → %v\n", g.RawBytes, g.OutBytes)
-	fmt.Printf("  tokens saved      : ~%v (%v bytes, %.1f%%)\n", g.SavedTok, g.SavedBytes, g.Pct)
+	fmt.Printf("tokensave gain — %s\n", label)
+	fmt.Printf("  filtered commands    : %d (raw %d B → out %d B, ~%d tokens saved, %.1f%%)\n",
+		g.Commands, g.RawBytes, g.OutBytes, g.SavedTok, g.Pct)
+	fmt.Printf("  hook outputs indexed : %d (raw %d B, >= %d B (~%d tokens) kept out of context, %.1f%%)\n",
+		hs.Events, hs.RawBytes, hs.SavedBytes, hs.SavedBytes/4, hs.Pct)
+	fmt.Printf("  searchable index     : %d sources · %d B · %d chunks (use `tokensave search` / ts_search)\n",
+		ss.Sources, ss.Bytes, ss.Chunks)
+	fmt.Printf("  recall entries       : %d\n", rc)
 	return 0
 }
 
@@ -629,10 +655,15 @@ func cmdDoctor(args []string) int {
 	defer st.Close()
 	env := cliEnv("")
 	g, _ := st.Gain(env.Project)
-	srcN, chN := storeSources(st)
+	ps := st.SourceStats(env.Project)
 	gs := graph.GetStatus(st, env.Project, env.Root)
 	fmt.Printf("project: %s (root %s)\n", env.Project, env.Root)
-	fmt.Printf("gain: %v commands · ~%v tokens saved · sources %d / chunks %d · recall %d\n", g.Commands, g.SavedTok, srcN, chN, st.RecallCount())
+	fmt.Printf("gain (this project): %v commands · ~%v tokens saved · sources %d / chunks %d · recall %d\n", g.Commands, g.SavedTok, ps.Sources, ps.Chunks, st.RecallCount())
+	ag, _ := st.Gain("")
+	ahs := st.HookStats("")
+	ass := st.SourceStats("")
+	fmt.Printf("gain (all projects): %v commands · ~%v tokens saved · hook %d events ~%d B saved · %d sources / %d chunks\n",
+		ag.Commands, ag.SavedTok, ahs.Events, ahs.SavedBytes, ass.Sources, ass.Chunks)
 	fmt.Printf("graph: indexed=%v files=%d nodes=%d edges=%d\n", gs.Indexed, gs.Files, gs.Nodes, gs.Edges)
 	home, _ := os.UserHomeDir()
 	check := func(ok bool, label string) {
@@ -665,13 +696,6 @@ func cmdDoctor(args []string) int {
 	}
 	check(hasMCP, "Claude Code MCP server `tokensave` registered (claude mcp list)")
 	return 0
-}
-
-func storeSources(st *store.Store) (int, int) {
-	var a, b int
-	_ = st.DB.QueryRow(`SELECT COUNT(*) FROM sources`).Scan(&a)
-	_ = st.DB.QueryRow(`SELECT COUNT(*) FROM chunks_fts`).Scan(&b)
-	return a, b
 }
 
 // keep acp import referenced for documentation/tests.
