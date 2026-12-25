@@ -66,9 +66,11 @@
   .big{font:700 72px/.98 var(--mono);letter-spacing:-3px;font-variant-numeric:tabular-nums;color:var(--text)}
   .big.long{font-size:52px;letter-spacing:-2px}
   .big small{font:500 15px var(--sans);letter-spacing:0;color:var(--muted);margin-left:8px}
+  .side-stats{display:flex;gap:10px;align-items:flex-end;justify-content:flex-end;flex-wrap:wrap}
   .rate-box{text-align:right;padding-bottom:5px}
   .rate-box small{display:block;color:var(--muted);font:11.5px var(--sans);margin-bottom:4px}
   .rate-box b{display:inline-flex;align-items:center;padding:6px 13px;border-radius:10px;background:var(--surface);border:1px solid var(--border);color:var(--text);font:650 19px var(--mono);font-variant-numeric:tabular-nums}
+  .rate-box b.cost{color:var(--blue);border-color:#b9d9ff;background:#f4f9ff}
   .bar{margin-top:22px;height:8px;border-radius:99px;background:var(--surface);overflow:hidden}
   .bar>i{display:block;height:100%;width:0;border-radius:99px;background:var(--blue);transition:width .7s cubic-bezier(.22,1,.36,1)}
   .active-wrap{margin-top:16px}
@@ -79,8 +81,6 @@
   .active-legend em{font-style:normal;color:var(--blue);font-family:var(--mono);font-weight:600;margin-left:4px}
   .active-meta{display:flex;gap:14px;margin-top:6px;color:var(--dim);font-size:11.5px;flex-wrap:wrap}
   .active-meta b{color:var(--muted);font-family:var(--mono);font-weight:500}
-  .save-note{margin-top:14px;color:var(--dim);font-size:11.5px;font-family:var(--mono)}
-  .save-note b{color:var(--muted);font-weight:500}
   .channels{margin-top:20px;display:flex;flex-direction:column;gap:10px}
   .more-btn{align-self:flex-start;margin-top:2px;padding:5px 11px;border-radius:8px;border:1px solid var(--border-soft);background:var(--surface);color:var(--muted);font:11.5px var(--sans);cursor:pointer;transition:border-color .15s,color .15s}
   .more-btn:hover{border-color:var(--border);color:var(--text)}
@@ -179,7 +179,10 @@
         <div class="save-body">
           <div class="big-line">
             <div class="big" id="saved">—</div>
-            <div class="rate-box"><small>单次压缩率</small><b id="saved-rate">—</b></div>
+            <div class="side-stats">
+              <div class="rate-box"><small>单次压缩率</small><b id="saved-rate">—</b></div>
+              <div class="rate-box" id="cost-box" hidden><small>节省成本</small><b id="saved-cost" class="cost">—</b></div>
+            </div>
           </div>
           <div class="active-wrap" id="active-wrap" hidden>
             <div class="active-bar"><i id="active-fill"></i></div>
@@ -195,7 +198,6 @@
           </div>
         </div>
         <div class="channels" id="channels"></div>
-        <div class="save-note" id="save-note" hidden></div>
       </article>
 
       <article class="card quality">
@@ -316,15 +318,15 @@
         activeWrap.hidden = true;
       }
     }
-    const noteEl = $('save-note');
-    if (noteEl) {
-      if (cumAvail) {
-        noteEl.hidden = false;
-        const savedUsd = Number(s.estimatedSavedCostUsd || 0);
-        noteEl.innerHTML = `单次节省 <b>${fmt(s.savedTokens)}</b> tok · 重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>` +
-          (savedUsd > 0 ? ` · 估算省 <b>$${savedUsd.toFixed(2)}</b>` : '');
+    const costBox = $('cost-box');
+    if (costBox) {
+      const savedUsd = Number(s.estimatedSavedCostUsd || 0);
+      if (savedUsd > 0) {
+        costBox.hidden = false;
+        $('saved-cost').textContent = `$${savedUsd.toFixed(2)}`;
+        costBox.title = `开启后累计估算节省 · 会话成本 $${Number(s.sessionCostUsd || 0).toFixed(2)}`;
       } else {
-        noteEl.hidden = true;
+        costBox.hidden = true;
       }
     }
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
