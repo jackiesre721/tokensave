@@ -59,15 +59,23 @@ PRIORITY = {"fn": 3, "const": 2, "key": 1}
 
 
 def norm_value(v: str) -> str:
-    v = v.strip().strip(",").strip()
+    v = v.strip().rstrip(";").strip(",").strip()
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
         v = v[1:-1]
     return v.strip()
 
 
-def value_ok(v: str) -> bool:
+def value_ok(v: str, kind: str) -> bool:
     if len(v) < 3 or len(v) > 70:
         return False
+    # Complex initialisers (calls, arrows, JSX) have many equivalent renderings;
+    # asking for "the exact value" becomes a formatting test rather than a
+    # reading-comprehension test. Keep literals/member expressions/params.
+    if kind != "fn":
+        if any(ch in v for ch in "()/+?&|=<>[]"):
+            return False
+        if v.startswith(("await ", "new ", "return ", "async ")):
+            return False
     if v in BAD_VALUES:
         return False
     if any(ch in v for ch in "`{}") or "=>" in v or "//" in v:
@@ -96,7 +104,7 @@ def extract_facts(text: str) -> list[dict]:
                 val = norm_value(m.group(2))
                 if len(key) < 3 or key in GENERIC_KEYS or key in seen:
                     continue
-                if not value_ok(val):
+                if not value_ok(val, kind):
                     continue
                 # Key and value must be unambiguous inside this output.
                 if len(re.findall(r"(?<![\w$])" + re.escape(key) + r"(?![\w$])", text)) != 1:
@@ -335,17 +343,22 @@ def main():
                for cond in ("raw", "compressed", "recovery")}
     q_by_id = {f"s{q['source_id']}-{q['key']}": q for q in questions}
     fails = []
+    failures_by_cond = {"raw": [], "compressed": [], "recovery": []}
     for r in records:
-        if r["cond"] == "recovery" and not r["pass"]:
+        if r["pass"]:
+            continue
+        q = q_by_id[r["qid"]]
+        item = {
+            "qid": r["qid"], "question": r["question"], "key": q["key"],
+            "value": q["value"], "recovery_hit": q["recovery_hit"],
+            "answer": r["answer"][:300], "source_id": q["source_id"],
+            "label": q["label"],
+        }
+        failures_by_cond[r["cond"]].append(item)
+        if r["cond"] == "recovery":
             raw_rec = next(x for x in records if x["cond"] == "raw" and x["qid"] == r["qid"])
             if raw_rec["pass"]:
-                q = q_by_id[r["qid"]]
-                fails.append({
-                    "qid": r["qid"], "question": r["question"], "key": q["key"],
-                    "value": q["value"], "recovery_hit": q["recovery_hit"],
-                    "answer": r["answer"][:200], "source_id": q["source_id"],
-                    "label": q["label"],
-                })
+                fails.append(item)
     raw_acc = by_cond["raw"]["accuracy_pct"]
     rec_acc = by_cond["recovery"]["accuracy_pct"]
     comp_acc = by_cond["compressed"]["accuracy_pct"]
@@ -373,6 +386,7 @@ def main():
         "rawMinusRecoveryPp": drop,
         "gate": {"tolerancePp": args.tolerance, "passed": passed},
         "notRestoredQuestions": fails,
+        "failuresByCondition": failures_by_cond,
         "elapsedS": round(elapsed, 1),
         "notes": (
             "Trace replay: facts auto-extracted from real tokensave sources; same model "

@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import hashlib
+import html
 import json
 import os
 import re
@@ -73,7 +74,10 @@ def ensure_binary():
 
 
 def check_answer(patterns, text: str) -> bool:
-    return all(re.search(p, text or "", re.I | re.S) for p in patterns)
+    # Models may wrap answers in markdown/code fences and HTML-escape angle
+    # brackets (e.g. `ReadonlySet&lt;LogLevel&gt;`); normalise before grading.
+    norm = html.unescape(text or "").replace("`", "")
+    return all(re.search(p, norm, re.I | re.S) for p in patterns)
 
 
 def evidence(patterns, context: str, counts=None) -> bool:

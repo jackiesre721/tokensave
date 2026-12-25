@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evaluatedAt": "2026-12-25T03:11:34Z",
+  "evaluatedAt": "2026-12-25T03:23:23Z",
   "benchmark": "evals/trace_quality_eval.py",
   "project": "openidea",
   "model_requested": "haiku",
@@ -12,7 +12,7 @@
       "project": "openidea",
       "label": "cd /Users/richie/openidea && sed -n '1,240p' perf/scenarios.ts",
       "bytes": 9387,
-      "facts": 4
+      "facts": 1
     },
     {
       "id": 48,
@@ -29,13 +29,6 @@
       "facts": 1
     },
     {
-      "id": 51,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && sed -n '220,345p' src/ui/Tree.tsx",
-      "bytes": 4774,
-      "facts": 1
-    },
-    {
       "id": 52,
       "project": "openidea",
       "label": "cd /Users/richie/openidea && sed -n '60,190p' src/ui/Scrollbar.tsx && sed -n '190,300p' src/ui/Scrollbar.tsx",
@@ -43,39 +36,11 @@
       "facts": 1
     },
     {
-      "id": 54,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && sed -n '70,175p' src/ui/Scrollbar.tsx",
-      "bytes": 4573,
-      "facts": 1
-    },
-    {
-      "id": 55,
-      "project": "openidea",
-      "label": "/Users/richie/openidea/src/ui/Tree.tsx",
-      "bytes": 6774,
-      "facts": 1
-    },
-    {
-      "id": 57,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && ls target/perf/dist-unminified/assets | grep '^ui-' | head && f=$(ls target/perf/dist-unminified/assets/ui-*.js | head -1); echo $f; sed -n '9125,9155p' \"$f\"; echo ----; sed -n '9950,10000p' \"$f\"; echo ----; sed -n '10025,10055p' \"$f\"",
-      "bytes": 4770,
-      "facts": 3
-    },
-    {
       "id": 58,
       "project": "openidea",
       "label": "cd /Users/richie/openidea && grep -n \"projectTree\" -A90 perf/scenarios.ts | head -160",
       "bytes": 8393,
-      "facts": 3
-    },
-    {
-      "id": 59,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && grep -n \"useVirtualizer\\|measureElement\\|observeElementRect\\|scrollTo\" src/ui/Tree.tsx | head -40 && sed -n '335,520p' src/ui/Tree.tsx",
-      "bytes": 9120,
-      "facts": 10
+      "facts": 1
     },
     {
       "id": 61,
@@ -89,28 +54,7 @@
       "project": "openidea",
       "label": "cd /Users/richie/openidea && awk 'NR>=30 && NR<=110' src/ui/Tooltip.tsx; echo ----; awk 'NR>=145 && NR<=200' src/ui/Tooltip.tsx",
       "bytes": 5428,
-      "facts": 2
-    },
-    {
-      "id": 65,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && awk 'NR>=320 && NR<=430 {printf \"%d: %s\\n\", NR, $0}' src/features/vcs/log/CommitList.tsx; echo ----; awk 'NR>=600 && NR<=760 {printf \"%d: %s\\n\", NR, $0}' src/features/vcs/log/CommitList.tsx",
-      "bytes": 12908,
-      "facts": 2
-    },
-    {
-      "id": 68,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && cat src/ui/useConsoleSelection.ts | head -220",
-      "bytes": 9203,
       "facts": 1
-    },
-    {
-      "id": 69,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && grep -n \"const consoleOutput\" -A120 perf/scenarios.ts | head -190",
-      "bytes": 5935,
-      "facts": 5
     },
     {
       "id": 71,
@@ -124,14 +68,7 @@
       "project": "openidea",
       "label": "cd /Users/richie/openidea && awk 'NR>=35 && NR<=95 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; awk 'NR>=1315 && NR<=1360 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx",
       "bytes": 5788,
-      "facts": 4
-    },
-    {
-      "id": 77,
-      "project": "openidea",
-      "label": "cd /Users/richie/openidea && grep -n \"levels\" -B2 -A3 src/features/run/ConsoleView.tsx | head -25 && grep -n \"interface ConsoleViewProps\" -A65 src/features/run/ConsoleView.tsx | head -80",
-      "bytes": 3504,
-      "facts": 1
+      "facts": 2
     },
     {
       "id": 78,
@@ -148,53 +85,405 @@
       "facts": 1
     },
     {
-      "id": 80,
+      "id": 84,
       "project": "openidea",
-      "label": "cd /Users/richie/openidea && awk 'NR>=335 && NR<=385 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; grep -rn \"foldPatterns\" src/platform src/features/settings --include='*.ts' --include='*.tsx' | head -15",
-      "bytes": 3252,
+      "label": "cd /Users/richie/openidea && awk 'NR>=2660 && NR<=2755 {printf \"%d: %s\\n\", NR, $0}' src/features/run/store.ts",
+      "bytes": 3762,
+      "facts": 3
+    },
+    {
+      "id": 86,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=625 && NR<=705 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx && echo ---- && cat -n src/platform/consoleColumns.ts",
+      "bytes": 7573,
+      "facts": 1
+    },
+    {
+      "id": 88,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '210,345p' perf/scenarios.ts && tokensave run --trace-id bfe71341b449fe0e2ee58dceb7cd5346 'ls perf' && grep -rn \"longDropped\\|longFrame\" perf/*.json perf/*.ts | head -20",
+      "bytes": 6175,
+      "facts": 4
+    },
+    {
+      "id": 90,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '217,345p' perf/scenarios.ts",
+      "bytes": 5362,
+      "facts": 7
+    },
+    {
+      "id": 91,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && cat -n src/ui/Tooltip.tsx",
+      "bytes": 11525,
+      "facts": 2
+    },
+    {
+      "id": 92,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '106,215p' src/ui/Tooltip.tsx",
+      "bytes": 4027,
+      "facts": 1
+    },
+    {
+      "id": 95,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && cat -n src/ui/Scrollbar.tsx",
+      "bytes": 13025,
+      "facts": 1
+    },
+    {
+      "id": 96,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && awk 'NR>=84 && NR<=125 {printf \"%d: %s\\n\", NR, $0}' src/ui/Scrollbar.tsx && echo ---- && awk 'NR>=225 && NR<=285 {printf \"%d: %s\\n\", NR, $0}' src/ui/Scrollbar.tsx",
+      "bytes": 4439,
+      "facts": 1
+    },
+    {
+      "id": 106,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && grep -n \"const projectTree\" -A110 perf/scenarios.ts | head -130",
+      "bytes": 6612,
+      "facts": 1
+    },
+    {
+      "id": 108,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '1100,1170p' perf/scenarios.ts",
+      "bytes": 3147,
+      "facts": 1
+    },
+    {
+      "id": 129,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && sed -n '160,208p' perf/scenarios.ts && grep -n \"streamConsoleOutput\\|SAMPLE_LINES\" -A80 src/features/run/store.ts | head -120",
+      "bytes": 5627,
+      "facts": 1
+    },
+    {
+      "id": 133,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && git checkout -- src/features/run/ConsoleView.tsx && tokensave run --trace-id 35171ec3e181de0009e12276dfd8433b 'git status --short' && sed -n '1,200p' src/ui/Scrollbar.tsx",
+      "bytes": 8223,
+      "facts": 1
+    },
+    {
+      "id": 134,
+      "project": "openidea",
+      "label": "cd /Users/richie/openidea && grep -n \"\" src/ui/Scrollbar.tsx | sed -n '1,260p'",
+      "bytes": 11295,
       "facts": 1
     }
   ],
   "conditions": {
     "raw": {
       "questions": 30,
-      "passed": 26,
-      "accuracy_pct": 86.7,
-      "context_bytes_total": 217473,
-      "input_tokens_total": 62266,
-      "output_tokens_total": 5184,
-      "cost_usd": 0.42941
+      "passed": 28,
+      "accuracy_pct": 93.3,
+      "context_bytes_total": 214303,
+      "input_tokens_total": 62132,
+      "output_tokens_total": 2471,
+      "cost_usd": 0.358179
     },
     "compressed": {
       "questions": 30,
-      "passed": 15,
-      "accuracy_pct": 50.0,
-      "context_bytes_total": 80136,
-      "input_tokens_total": 25917,
-      "output_tokens_total": 4779,
-      "cost_usd": 0.242076
+      "passed": 8,
+      "accuracy_pct": 26.7,
+      "context_bytes_total": 78842,
+      "input_tokens_total": 25695,
+      "output_tokens_total": 5519,
+      "cost_usd": 0.251762
     },
     "recovery": {
       "questions": 30,
       "passed": 28,
       "accuracy_pct": 93.3,
-      "context_bytes_total": 109160,
-      "input_tokens_total": 34218,
-      "output_tokens_total": 4376,
-      "cost_usd": 0.261698
+      "context_bytes_total": 107072,
+      "input_tokens_total": 33878,
+      "output_tokens_total": 2473,
+      "cost_usd": 0.215303
     }
   },
   "keptPct": {
     "compressed": 36.8,
-    "recovery": 50.2
+    "recovery": 50.0
   },
   "recoveryHitsPct": 100.0,
-  "rawMinusRecoveryPp": -6.6,
+  "rawMinusRecoveryPp": 0.0,
   "gate": {
     "tolerancePp": 0.0,
     "passed": true
   },
   "notRestoredQuestions": [],
-  "elapsedS": 17.3,
+  "failuresByCondition": {
+    "raw": [
+      {
+        "qid": "s88-noLfDroppedFramesPct",
+        "question": "What is the exact value of `noLfDroppedFramesPct`? Reply with the value only.",
+        "key": "noLfDroppedFramesPct",
+        "value": "noLfSummary.droppedFramesPct",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 88,
+        "label": "cd /Users/richie/openidea && sed -n '210,345p' perf/scenarios.ts && tokensave run --trace-id bfe71341b449fe0e2ee58dceb7cd5346 'ls perf' && grep -rn \"longDropped\\|longFrame\" perf/*.json perf/*.ts | head -20"
+      },
+      {
+        "qid": "s90-longDroppedFramesPct",
+        "question": "What is the exact value of `longDroppedFramesPct`? Reply with the value only.",
+        "key": "longDroppedFramesPct",
+        "value": "longSummary.droppedFramesPct",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 90,
+        "label": "cd /Users/richie/openidea && sed -n '217,345p' perf/scenarios.ts"
+      }
+    ],
+    "compressed": [
+      {
+        "qid": "s47-runProbeAction",
+        "question": "What is the parameter list of `runProbeAction`? Reply with the parameter list only.",
+        "key": "runProbeAction",
+        "value": "h: Harness, id: string, arg?: unknown",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 47,
+        "label": "cd /Users/richie/openidea && sed -n '1,240p' perf/scenarios.ts"
+      },
+      {
+        "qid": "s50-hideNativeHorizontalScrollbar",
+        "question": "What is the exact value assigned to `hideNativeHorizontalScrollbar`? Reply with the value only.",
+        "key": "hideNativeHorizontalScrollbar",
+        "value": "styles.hideNativeHorizontal",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 50,
+        "label": "cd /Users/richie/openidea && sed -n '1,260p' src/ui/Scrollbar.tsx"
+      },
+      {
+        "qid": "s52-scrollNow",
+        "question": "What is the parameter list of `scrollNow`? Reply with the parameter list only.",
+        "key": "scrollNow",
+        "value": "el: HTMLElement, top: number, left = el.scrollLeft",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 52,
+        "label": "cd /Users/richie/openidea && sed -n '60,190p' src/ui/Scrollbar.tsx && sed -n '190,300p' src/ui/Scrollbar.tsx"
+      },
+      {
+        "qid": "s61-tooltipAttrs",
+        "question": "What is the parameter list of `tooltipAttrs`? Reply with the parameter list only.",
+        "key": "tooltipAttrs",
+        "value": "text: string | undefined, shortcut?: string, verbatim?: boolean",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 61,
+        "label": "cd /Users/richie/openidea && sed -n '1,230p' src/ui/Tooltip.tsx"
+      },
+      {
+        "qid": "s62-tooltipText",
+        "question": "What is the parameter list of `tooltipText`? Reply with the parameter list only.",
+        "key": "tooltipText",
+        "value": "el: HTMLElement, cut: HTMLElement | null, owner: HTMLElement | null",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 62,
+        "label": "cd /Users/richie/openidea && awk 'NR>=30 && NR<=110' src/ui/Tooltip.tsx; echo ----; awk 'NR>=145 && NR<=200' src/ui/Tooltip.tsx"
+      },
+      {
+        "qid": "s73-WHEEL_GESTURE_MS",
+        "question": "What is the exact value assigned to `WHEEL_GESTURE_MS`? Reply with the value only.",
+        "key": "WHEEL_GESTURE_MS",
+        "value": "150",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 73,
+        "label": "cd /Users/richie/openidea && awk 'NR>=35 && NR<=95 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; awk 'NR>=1315 && NR<=1360 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx"
+      },
+      {
+        "qid": "s78-foldLineText",
+        "question": "What is the parameter list of `foldLineText`? Reply with the parameter list only.",
+        "key": "foldLineText",
+        "value": "selection: string, line: string | null",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 78,
+        "label": "cd /Users/richie/openidea && grep -n \"foldFrom\" -B15 -A100 src/features/run/ConsoleView.tsx | head -160"
+      },
+      {
+        "qid": "s79-foldLineText",
+        "question": "What is the parameter list of `foldLineText`? Reply with the parameter list only.",
+        "key": "foldLineText",
+        "value": "selection: string, line: string | null",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 79,
+        "label": "cd /Users/richie/openidea && awk 'NR>=285 && NR<=430 {printf \"%d: %s\\n\", NR, $0}' src/features/run/ConsoleView.tsx; grep -rn \"foldPatterns\" src --include='*.ts' --include='*.tsx' | head -20"
+      },
+      {
+        "qid": "s84-startSampleOutput",
+        "question": "What is the parameter list of `startSampleOutput`? Reply with the parameter list only.",
+        "key": "startSampleOutput",
+        "value": "lines: number, perFrame: number",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 84,
+        "label": "cd /Users/richie/openidea && awk 'NR>=2660 && NR<=2755 {printf \"%d: %s\\n\", NR, $0}' src/features/run/store.ts"
+      },
+      {
+        "qid": "s84-name",
+        "question": "What is the exact value of `name`? Reply with the value only.",
+        "key": "name",
+        "value": "Sample output",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 84,
+        "label": "cd /Users/richie/openidea && awk 'NR>=2660 && NR<=2755 {printf \"%d: %s\\n\", NR, $0}' src/features/run/store.ts"
+      },
+      {
+        "qid": "s88-title",
+        "question": "What is the exact value of `title`? Reply with the value only.",
+        "key": "title",
+        "value": "Stream 10 KiB long lines and no-newline output in the Run console",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 88,
+        "label": "cd /Users/richie/openidea && sed -n '210,345p' perf/scenarios.ts && tokensave run --trace-id bfe71341b449fe0e2ee58dceb7cd5346 'ls perf' && grep -rn \"longDropped\\|longFrame\" perf/*.json perf/*.ts | head -20"
+      },
+      {
+        "qid": "s88-noLfDroppedFramesPct",
+        "question": "What is the exact value of `noLfDroppedFramesPct`? Reply with the value only.",
+        "key": "noLfDroppedFramesPct",
+        "value": "noLfSummary.droppedFramesPct",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 88,
+        "label": "cd /Users/richie/openidea && sed -n '210,345p' perf/scenarios.ts && tokensave run --trace-id bfe71341b449fe0e2ee58dceb7cd5346 'ls perf' && grep -rn \"longDropped\\|longFrame\" perf/*.json perf/*.ts | head -20"
+      },
+      {
+        "qid": "s90-title",
+        "question": "What is the exact value of `title`? Reply with the value only.",
+        "key": "title",
+        "value": "Stream 10 KiB long lines and no-newline output in the Run console",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 90,
+        "label": "cd /Users/richie/openidea && sed -n '217,345p' perf/scenarios.ts"
+      },
+      {
+        "qid": "s90-longDroppedFramesPct",
+        "question": "What is the exact value of `longDroppedFramesPct`? Reply with the value only.",
+        "key": "longDroppedFramesPct",
+        "value": "longSummary.droppedFramesPct",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 90,
+        "label": "cd /Users/richie/openidea && sed -n '217,345p' perf/scenarios.ts"
+      },
+      {
+        "qid": "s91-tooltipAttrs",
+        "question": "What is the parameter list of `tooltipAttrs`? Reply with the parameter list only.",
+        "key": "tooltipAttrs",
+        "value": "text: string | undefined, shortcut?: string, verbatim?: boolean",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 91,
+        "label": "cd /Users/richie/openidea && cat -n src/ui/Tooltip.tsx"
+      },
+      {
+        "qid": "s92-tip",
+        "question": "What is the exact value assigned to `tip`? Reply with the value only.",
+        "key": "tip",
+        "value": "tipRef.current",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 92,
+        "label": "cd /Users/richie/openidea && sed -n '106,215p' src/ui/Tooltip.tsx"
+      },
+      {
+        "qid": "s96-scrollNow",
+        "question": "What is the parameter list of `scrollNow`? Reply with the parameter list only.",
+        "key": "scrollNow",
+        "value": "el: HTMLElement, top: number, left = el.scrollLeft",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 96,
+        "label": "cd /Users/richie/openidea && awk 'NR>=84 && NR<=125 {printf \"%d: %s\\n\", NR, $0}' src/ui/Scrollbar.tsx && echo ---- && awk 'NR>=225 && NR<=285 {printf \"%d: %s\\n\", NR, $0}' src/ui/Scrollbar.tsx"
+      },
+      {
+        "qid": "s106-combinedDiffScroll",
+        "question": "What is the parameter list of `combinedDiffScroll`? Reply with the parameter list only.",
+        "key": "combinedDiffScroll",
+        "value": "h: Harness, mode: \"wheel\" | \"stress\"",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 106,
+        "label": "cd /Users/richie/openidea && grep -n \"const projectTree\" -A110 perf/scenarios.ts | head -130"
+      },
+      {
+        "qid": "s108-expandAndScrollProjectTree",
+        "question": "What is the parameter list of `expandAndScrollProjectTree`? Reply with the parameter list only.",
+        "key": "expandAndScrollProjectTree",
+        "value": "h: Harness",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 108,
+        "label": "cd /Users/richie/openidea && sed -n '1100,1170p' perf/scenarios.ts"
+      },
+      {
+        "qid": "s129-title",
+        "question": "What is the exact value of `title`? Reply with the value only.",
+        "key": "title",
+        "value": "Type while the Run console streams 50k lines",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 129,
+        "label": "cd /Users/richie/openidea && sed -n '160,208p' perf/scenarios.ts && grep -n \"streamConsoleOutput\\|SAMPLE_LINES\" -A80 src/features/run/store.ts | head -120"
+      },
+      {
+        "qid": "s133-hideNativeHorizontalScrollbar",
+        "question": "What is the exact value assigned to `hideNativeHorizontalScrollbar`? Reply with the value only.",
+        "key": "hideNativeHorizontalScrollbar",
+        "value": "styles.hideNativeHorizontal",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 133,
+        "label": "cd /Users/richie/openidea && git checkout -- src/features/run/ConsoleView.tsx && tokensave run --trace-id 35171ec3e181de0009e12276dfd8433b 'git status --short' && sed -n '1,200p' src/ui/Scrollbar.tsx"
+      },
+      {
+        "qid": "s134-hideNativeHorizontalScrollbar",
+        "question": "What is the exact value assigned to `hideNativeHorizontalScrollbar`? Reply with the value only.",
+        "key": "hideNativeHorizontalScrollbar",
+        "value": "styles.hideNativeHorizontal",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 134,
+        "label": "cd /Users/richie/openidea && grep -n \"\" src/ui/Scrollbar.tsx | sed -n '1,260p'"
+      }
+    ],
+    "recovery": [
+      {
+        "qid": "s88-noLfDroppedFramesPct",
+        "question": "What is the exact value of `noLfDroppedFramesPct`? Reply with the value only.",
+        "key": "noLfDroppedFramesPct",
+        "value": "noLfSummary.droppedFramesPct",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 88,
+        "label": "cd /Users/richie/openidea && sed -n '210,345p' perf/scenarios.ts && tokensave run --trace-id bfe71341b449fe0e2ee58dceb7cd5346 'ls perf' && grep -rn \"longDropped\\|longFrame\" perf/*.json perf/*.ts | head -20"
+      },
+      {
+        "qid": "s90-longDroppedFramesPct",
+        "question": "What is the exact value of `longDroppedFramesPct`? Reply with the value only.",
+        "key": "longDroppedFramesPct",
+        "value": "longSummary.droppedFramesPct",
+        "recovery_hit": true,
+        "answer": "INSUFFICIENT_INFO",
+        "source_id": 90,
+        "label": "cd /Users/richie/openidea && sed -n '217,345p' perf/scenarios.ts"
+      }
+    ]
+  },
+  "elapsedS": 3.0,
   "notes": "Trace replay: facts auto-extracted from real tokensave sources; same model (claude --bare, no tools) answers raw / compressed / compressed+ts_search. Deterministic regex grading. Gate fails if recovery accuracy drops below raw."
 }
