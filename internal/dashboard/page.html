@@ -190,6 +190,7 @@
             <div class="active-meta">
               <span id="active-since"></span>
               <span>会话总 Token <b id="active-session-total">—</b></span>
+              <span id="active-cost-wrap" hidden>会话成本 <b id="active-cost">—</b></span>
             </div>
           </div>
         </div>
@@ -292,6 +293,16 @@
           sessEl.textContent = fmt(totalTok);
           sessEl.parentElement.hidden = totalTok <= 0;
         }
+        const costWrap = $('active-cost-wrap');
+        if (costWrap) {
+          const cost = Number(s.sessionCostUsd || 0);
+          if (cost > 0) {
+            costWrap.hidden = false;
+            $('active-cost').textContent = `$${cost.toFixed(2)}`;
+          } else {
+            costWrap.hidden = true;
+          }
+        }
       } else if (totalTok > 0) {
         activeWrap.hidden = false;
         $('active-fill').style.width = '0%';
@@ -300,6 +311,7 @@
         $('active-total').textContent = '—';
         $('active-since').hidden = true;
         $('active-session-total').textContent = fmt(totalTok);
+        if ($('active-cost-wrap')) $('active-cost-wrap').hidden = true;
       } else {
         activeWrap.hidden = true;
       }
@@ -308,7 +320,9 @@
     if (noteEl) {
       if (cumAvail) {
         noteEl.hidden = false;
-        noteEl.innerHTML = `单次节省 <b>${fmt(s.savedTokens)}</b> tok · 重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>`;
+        const savedUsd = Number(s.estimatedSavedCostUsd || 0);
+        noteEl.innerHTML = `单次节省 <b>${fmt(s.savedTokens)}</b> tok · 重发 <b>×${Number(s.cumulativeMultiplier || 1).toFixed(1)}</b>` +
+          (savedUsd > 0 ? ` · 估算省 <b>$${savedUsd.toFixed(2)}</b>` : '');
       } else {
         noteEl.hidden = true;
       }
