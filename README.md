@@ -212,7 +212,7 @@ JSON API：
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/summary?project=all\|name` | 首页两个核心数字：savedTokens（一次性工具输出节省）、estimatedCumulativeSavedTokens（含多轮重发的估算累计节省，附 `cumulativeMultiplier` 与 `cumulative` 明细）、totalTokens/totalContextTokens（相关会话总 Token 与输入侧上下文）、activeSince/activeContextTokens/cumulativeSavedPct（开启时间、生效窗口上下文与节省占比）、answerQuality（LLM 回答质量评测）及质量统计 |
+| GET | `/api/summary?project=all\|name` | 首页两个核心数字：savedTokens（一次性工具输出节省）、estimatedCumulativeSavedTokens（含多轮重发的估算累计节省，附 `cumulativeMultiplier` 与 `cumulative` 明细）、totalTokens/totalContextTokens（相关会话总 Token 与输入侧上下文）、activeSince/activeContextTokens/cumulativeSavedPct（开启时间、生效窗口上下文与节省占比）、sessionCostUsd/estimatedSavedCostUsd（会话成本与按混合单价估算的节省金额，仅 OpenCode）、answerQuality（LLM 回答质量评测）及质量统计 |
 | GET | `/api/traces?project=all\|name&direction=saving\|increase&limit=100` | Trace 列表（含 signed savedTokens / qualityScore / mechanism / status） |
 | GET | `/api/traces/{traceId}` | 单条 trace 详情 + 每一步 span（attrs 原始数据） |
 | GET | `/api/traces.csv?project=all` | 导出全部 trace 明细（开发者分析用） |

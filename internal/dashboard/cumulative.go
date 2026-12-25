@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"database/sql"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -35,6 +36,8 @@ type cumulativeStats struct {
 	ActiveContextTokens    int64   `json:"activeContextTokens"`
 	ActiveSince            string  `json:"activeSince"`
 	OutputTokens           int64   `json:"totalOutputTokens"`
+	SessionCostUSD         float64 `json:"sessionCostUsd"`
+	EstimatedSavedCostUSD  float64 `json:"estimatedSavedCostUsd"`
 	CumulativeSavedPct     float64 `json:"cumulativeSavedPct"`
 	AverageMultiplier      float64 `json:"averageMultiplier"`
 	MatchedSessions        int     `json:"matchedSessions"`
@@ -262,11 +265,7 @@ func claudeRequestTimes(sessions []string) (map[string][]int64, int) {
 type tokenTotals struct {
 	context int64
 	output  int64
-}
-
-func (t *tokenTotals) add(o tokenTotals) {
-	t.context += o.context
-	t.output += o.output
+	cost    float64
 }
 
 // opencodeSessionTokens sums per-session token usage from OpenCode's
@@ -296,7 +295,8 @@ func opencodeSessionTokens(sessions []string) map[string]tokenTotals {
 			args[i] = sid
 		}
 		q := `SELECT id, COALESCE(tokens_input,0), COALESCE(tokens_cache_read,0),
-			COALESCE(tokens_cache_write,0), COALESCE(tokens_output,0), COALESCE(tokens_reasoning,0)
+			COALESCE(tokens_cache_write,0), COALESCE(tokens_output,0), COALESCE(tokens_reasoning,0),
+			COALESCE(cost,0)
 			FROM session_v2 WHERE id IN (` + strings.Join(ph, ",") + `)`
 		rows, err := db.Query(q, args...)
 		if err != nil {
@@ -305,10 +305,11 @@ func opencodeSessionTokens(sessions []string) map[string]tokenTotals {
 		for rows.Next() {
 			var sid string
 			var inp, cr, cw, outp, reas int64
-			if rows.Scan(&sid, &inp, &cr, &cw, &outp, &reas) != nil {
+			var cost float64
+			if rows.Scan(&sid, &inp, &cr, &cw, &outp, &reas, &cost) != nil {
 				continue
 			}
-			out[sid] = tokenTotals{context: inp + cr + cw, output: outp + reas}
+			out[sid] = tokenTotals{context: inp + cr + cw, output: outp + reas, cost: cost}
 		}
 		rows.Close()
 	}
@@ -534,6 +535,7 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 		if t, ok := ocTok[sid]; ok {
 			res.ContextTokens += t.context
 			res.OutputTokens += t.output
+			res.SessionCostUSD += t.cost
 		} else if t, ok := clTok[sid]; ok {
 			res.ContextTokens += t.context
 			res.OutputTokens += t.output
@@ -589,6 +591,7 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 			res.MatchedSessions++
 		}
 	}
+	savedBySession := map[string]int64{}
 	for _, tr := range traces {
 		mult := int64(1)
 		if ts := times[tr.session]; len(ts) > 0 {
@@ -603,7 +606,21 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 		res.FilterCumulativeTokens += tr.filterTok * mult
 		res.HookCumulativeTokens += tr.hookTok * mult
 		res.EstimatedTotalTokens += (tr.filterTok + tr.hookTok) * mult
+		if saved := (tr.filterTok + tr.hookTok) * mult; saved > 0 {
+			savedBySession[tr.session] += saved
+		}
 	}
+	// Estimate saved cost using each OpenCode session's blended cost per
+	// context token (session_v2.cost / session context tokens). Claude
+	// transcripts carry no cost, so they are excluded from the dollar figure.
+	var savedCost float64
+	for sid, saved := range savedBySession {
+		if t, ok := ocTok[sid]; ok && t.cost > 0 && t.context > 0 {
+			savedCost += float64(saved) * t.cost / float64(t.context)
+		}
+	}
+	res.EstimatedSavedCostUSD = math.Round(savedCost*100) / 100
+	res.SessionCostUSD = math.Round(res.SessionCostUSD*100) / 100
 	res.Available = res.MatchedSessions > 0
 	if res.OneShotTokens > 0 {
 		res.AverageMultiplier = round1(float64(res.EstimatedTotalTokens) / float64(res.OneShotTokens))

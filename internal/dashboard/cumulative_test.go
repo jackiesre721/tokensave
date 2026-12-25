@@ -26,11 +26,11 @@ func TestCumulativeEstimate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`CREATE TABLE session_v2(id TEXT, tokens_input INTEGER, tokens_output INTEGER,
-		tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER)`); err != nil {
+		tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER, cost REAL)`); err != nil {
 		t.Fatal(err)
 	}
-	// ses_test usage: context = 100+900=1000, output+reasoning = 50+10=60.
-	if _, err := db.Exec(`INSERT INTO session_v2 VALUES('ses_test',100,50,10,900,0)`); err != nil {
+	// ses_test usage: context = 100+900=1000, output+reasoning = 50+10=60, cost $0.50.
+	if _, err := db.Exec(`INSERT INTO session_v2 VALUES('ses_test',100,50,10,900,0,0.5)`); err != nil {
 		t.Fatal(err)
 	}
 	const baseMs = int64(1_700_000_000_000)
@@ -96,6 +96,8 @@ func TestCumulativeEstimate(t *testing.T) {
 		CumulativeMultiplier           float64 `json:"cumulativeMultiplier"`
 		TotalTokens                    int64   `json:"totalTokens"`
 		TotalContextTokens             int64   `json:"totalContextTokens"`
+		EstimatedSavedCostUsd          float64 `json:"estimatedSavedCostUsd"`
+		SessionCostUsd                 float64 `json:"sessionCostUsd"`
 		ActiveContextTokens            int64   `json:"activeContextTokens"`
 		ActiveSince                    string  `json:"activeSince"`
 		Cumulative                     struct {
@@ -141,5 +143,9 @@ func TestCumulativeEstimate(t *testing.T) {
 	}
 	if sum.ActiveSince == "" {
 		t.Fatalf("activeSince should be set")
+	}
+	// ses_test cumulative saved = 9000 tokens of 1000 context tokens at $0.50.
+	if sum.EstimatedSavedCostUsd != 4.5 || sum.SessionCostUsd != 0.5 {
+		t.Fatalf("saved cost = %v (session %v), want 4.5 (0.5)", sum.EstimatedSavedCostUsd, sum.SessionCostUsd)
 	}
 }
