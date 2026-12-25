@@ -32,6 +32,7 @@ type cumulativeStats struct {
 	HookCumulativeTokens   int64   `json:"hookCumulativeTokens"`
 	TotalTokens            int64   `json:"totalSessionTokens"`
 	ContextTokens          int64   `json:"totalContextTokens"`
+	ActiveContextTokens    int64   `json:"activeContextTokens"`
 	OutputTokens           int64   `json:"totalOutputTokens"`
 	CumulativeSavedPct     float64 `json:"cumulativeSavedPct"`
 	AverageMultiplier      float64 `json:"averageMultiplier"`
@@ -377,6 +378,116 @@ func claudeSessionTokens(sessions []string) map[string]tokenTotals {
 	return out
 }
 
+// projectSessionStarts returns the earliest trace time (unix ms) per session
+// for the project. Only requests after this point can carry tokensave savings.
+func (s *Server) projectSessionStarts(project string) map[string]int64 {
+	rows, err := s.ST.DB.Query(`SELECT session, MIN(COALESCE(started_ns,0)) FROM traces
+		WHERE session<>'' AND (?='' OR project=?) GROUP BY session`, project, project)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var sid string
+		var ns int64
+		if rows.Scan(&sid, &ns) == nil && sid != "" && ns > 0 {
+			out[sid] = ns / 1_000_000
+		}
+	}
+	return out
+}
+
+func opencodeActiveContextTokens(sessions []string, starts map[string]int64) int64 {
+	path := opencodeDBPath()
+	if _, err := os.Stat(path); err != nil || len(sessions) == 0 {
+		return 0
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(2000)")
+	if err != nil {
+		return 0
+	}
+	defer db.Close()
+	var total int64
+	const q = `SELECT COALESCE(SUM(
+		COALESCE(json_extract(data,'$.tokens.input'),0) +
+		COALESCE(json_extract(data,'$.tokens.cache.read'),0) +
+		COALESCE(json_extract(data,'$.tokens.cache.write'),0)),0)
+		FROM session_message WHERE session_id=? AND type='assistant' AND time_created>=?`
+	for _, sid := range sessions {
+		cut := starts[sid]
+		if cut <= 0 {
+			continue
+		}
+		var n int64
+		if db.QueryRow(q, sid, cut).Scan(&n) == nil {
+			total += n
+		}
+	}
+	return total
+}
+
+func claudeActiveContextTokens(sessions []string, starts map[string]int64) int64 {
+	dir := claudeProjectsDir()
+	if _, err := os.Stat(dir); err != nil || len(sessions) == 0 {
+		return 0
+	}
+	var total int64
+	for _, sid := range sessions {
+		cut := starts[sid]
+		if cut <= 0 {
+			continue
+		}
+		matches, _ := filepath.Glob(filepath.Join(dir, "*", sid+".jsonl"))
+		seen := map[string]bool{}
+		for _, file := range matches {
+			f, err := os.Open(file)
+			if err != nil {
+				continue
+			}
+			sc := bufio.NewScanner(f)
+			sc.Buffer(make([]byte, 64*1024), 8*1024*1024)
+			for sc.Scan() {
+				var rec struct {
+					Type      string `json:"type"`
+					Timestamp string `json:"timestamp"`
+					RequestID string `json:"requestId"`
+					Message   struct {
+						ID    string `json:"id"`
+						Usage struct {
+							InputTokens         int64 `json:"input_tokens"`
+							CacheCreationTokens int64 `json:"cache_creation_input_tokens"`
+							CacheReadTokens     int64 `json:"cache_read_input_tokens"`
+						} `json:"usage"`
+					} `json:"message"`
+				}
+				if json.Unmarshal(sc.Bytes(), &rec) != nil || rec.Type != "assistant" || rec.Timestamp == "" {
+					continue
+				}
+				key := rec.RequestID
+				if key == "" {
+					key = rec.Message.ID
+				}
+				if key == "" {
+					key = rec.Timestamp
+				}
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				ts, err := time.Parse(time.RFC3339Nano, rec.Timestamp)
+				if err != nil || ts.UnixMilli() < cut {
+					continue
+				}
+				u := rec.Message.Usage
+				total += u.InputTokens + u.CacheCreationTokens + u.CacheReadTokens
+			}
+			f.Close()
+		}
+	}
+	return total
+}
+
 func (s *Server) projectSessions(project string) []string {
 	rows, err := s.ST.DB.Query(`SELECT DISTINCT session FROM traces WHERE session<>'' AND (?='' OR project=?)`, project, project)
 	if err != nil {
@@ -428,6 +539,11 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 		}
 	}
 	res.TotalTokens = res.ContextTokens + res.OutputTokens
+	// Savings only exist after tokensave first saw a trace in each session, so
+	// the ratio denominator must be context tokens from those requests only
+	// (matching the numerator window), not the session's entire history.
+	starts := s.projectSessionStarts(project)
+	res.ActiveContextTokens = opencodeActiveContextTokens(allSessions, starts) + claudeActiveContextTokens(allSessions, starts)
 
 	if len(traces) == 0 {
 		return res
@@ -482,8 +598,8 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 	if res.OneShotTokens > 0 {
 		res.AverageMultiplier = round1(float64(res.EstimatedTotalTokens) / float64(res.OneShotTokens))
 	}
-	if res.ContextTokens > 0 {
-		res.CumulativeSavedPct = round1(float64(res.EstimatedTotalTokens) * 100 / float64(res.ContextTokens))
+	if res.ActiveContextTokens > 0 {
+		res.CumulativeSavedPct = round1(float64(res.EstimatedTotalTokens) * 100 / float64(res.ActiveContextTokens))
 	}
 	return res
 }

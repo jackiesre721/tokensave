@@ -22,7 +22,7 @@ func TestCumulativeEstimate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`CREATE TABLE session_message(session_id TEXT, type TEXT, time_created INTEGER)`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE session_message(session_id TEXT, type TEXT, time_created INTEGER, data TEXT)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`CREATE TABLE session_v2(id TEXT, tokens_input INTEGER, tokens_output INTEGER,
@@ -34,13 +34,14 @@ func TestCumulativeEstimate(t *testing.T) {
 		t.Fatal(err)
 	}
 	const baseMs = int64(1_700_000_000_000)
+	tokJSON := `{"tokens":{"input":100,"cache":{"read":400}}}`
 	for _, ts := range []int64{baseMs + 1000, baseMs + 5000, baseMs + 6000, baseMs + 9000} {
-		if _, err := db.Exec(`INSERT INTO session_message VALUES('ses_test','assistant',?)`, ts); err != nil {
+		if _, err := db.Exec(`INSERT INTO session_message VALUES('ses_test','assistant',?,?)`, ts, tokJSON); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// A user message must not count as an LLM request.
-	if _, err := db.Exec(`INSERT INTO session_message VALUES('ses_test','user',?)`, baseMs+5500); err != nil {
+	if _, err := db.Exec(`INSERT INTO session_message VALUES('ses_test','user',?,'{}')`, baseMs+5500); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -95,6 +96,7 @@ func TestCumulativeEstimate(t *testing.T) {
 		CumulativeMultiplier           float64 `json:"cumulativeMultiplier"`
 		TotalTokens                    int64   `json:"totalTokens"`
 		TotalContextTokens             int64   `json:"totalContextTokens"`
+		ActiveContextTokens            int64   `json:"activeContextTokens"`
 		Cumulative                     struct {
 			Available       bool `json:"available"`
 			MatchedSessions int  `json:"matchedSessions"`
@@ -130,5 +132,10 @@ func TestCumulativeEstimate(t *testing.T) {
 	// OpenCode ses_test: 1000 context + 60 output; Claude: 650 context + 35 output.
 	if sum.TotalContextTokens != 1650 || sum.TotalTokens != 1745 {
 		t.Fatalf("total tokens = %d (context %d), want 1745 (1650)", sum.TotalTokens, sum.TotalContextTokens)
+	}
+	// Active window: OpenCode requests after first trace = 3 * 500 = 1500;
+	// Claude requests at/after first trace = 500 + 50 + 100 = 650.
+	if sum.ActiveContextTokens != 2150 {
+		t.Fatalf("active context tokens = %d, want 2150", sum.ActiveContextTokens)
 	}
 }

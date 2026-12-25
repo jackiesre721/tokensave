@@ -255,7 +255,9 @@
       const totalTok = Number(s.totalTokens || 0);
       if (totalTok > 0) {
         totalEl.hidden = false;
-        totalEl.innerHTML = `会话总 Token <b>${fmt(totalTok)}</b>` + (cumAvail ? ` · 累计节省占 <b>${Number(s.cumulativeSavedPct || 0).toFixed(1)}%</b>` : '');
+        const activeTok = Number(s.activeContextTokens || 0);
+        totalEl.innerHTML = `会话总 Token <b>${fmt(totalTok)}</b>` +
+          (cumAvail && activeTok > 0 ? ` · 生效窗口 <b>${fmt(activeTok)}</b> · 节省占 <b>${Number(s.cumulativeSavedPct || 0).toFixed(1)}%</b>` : '');
       } else {
         totalEl.hidden = true;
       }
