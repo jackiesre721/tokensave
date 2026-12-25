@@ -3,389 +3,138 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tokensave · token 节省追踪</title>
+<title>tokensave · 节省与质量</title>
 <style>
-  :root{color-scheme:dark;--bg:#080d12;--panel:#111a23;--panel2:#0e1720;--border:#1e2d3b;--text:#e6edf3;--muted:#8b9bab;--dim:#5f7182;--green:#34d399;--red:#f87171;--cyan:#22d3ee;--amber:#fbbf24;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  :root{color-scheme:dark;--bg:#080d12;--panel:#111a23;--border:#1e2d3b;--text:#e6edf3;--muted:#8b9bab;--dim:#5f7182;--green:#34d399;--cyan:#22d3ee;--amber:#fbbf24;--red:#f87171;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
   *{box-sizing:border-box}html,body{margin:0;padding:0}
   body{min-height:100vh;background:radial-gradient(900px 500px at 5% -10%,rgba(34,211,238,.10),transparent 60%),radial-gradient(800px 450px at 100% 0%,rgba(52,211,153,.09),transparent 55%),var(--bg);color:var(--text);font:14px/1.5 var(--sans)}
   a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
-  code,.mono{font-family:var(--mono)}
-  .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:13px 24px;background:rgba(8,13,18,.84);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
-  .brand{display:flex;align-items:center;gap:11px}.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(52,211,153,.25),rgba(34,211,238,.16));border:1px solid rgba(52,211,153,.35);color:var(--green);font-size:17px;font-weight:700}
-  .brand h1{font-size:16px;margin:0;font-weight:650}.brand p{margin:1px 0 0;color:var(--dim);font-size:11px;letter-spacing:.3px}
-  .controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.field,.switch{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}.switch input{accent-color:var(--green)}
-  select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font:inherit;font-size:12px}
-  .btn{background:linear-gradient(180deg,#16232f,#111b25);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 11px;cursor:pointer;font:inherit;font-size:12px;white-space:nowrap}.btn:hover{border-color:rgba(52,211,153,.5)}
-  .pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:99px;padding:3px 9px;font:11px var(--mono);color:var(--muted)}.pill.on{color:var(--amber);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}.pill i{width:6px;height:6px;border-radius:50%;background:var(--dim)}.pill.on i{background:var(--amber)}
-  main{max-width:1400px;margin:0 auto;padding:20px 24px 50px}
-  #err{margin-bottom:12px;padding:10px 13px;border-radius:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);color:#fecaca;font:12px var(--mono);white-space:pre-wrap}
-  .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
-  .kpi{background:linear-gradient(180deg,rgba(20,31,42,.94),rgba(14,23,32,.94));border:1px solid var(--border);border-radius:14px;padding:14px 15px;min-height:104px}
-  .kpi .label{color:var(--dim);font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;margin-bottom:7px}
-  .kpi .value{font:650 25px/1.1 var(--mono);letter-spacing:-.5px}.kpi .value.green{color:var(--green)}.kpi .value.red{color:var(--red)}.kpi .value.cyan{color:var(--cyan)}.kpi .value.amber{color:var(--amber)}
-  .kpi .sub{margin-top:7px;color:var(--muted);font-size:11.5px;line-height:1.4}
-  .panel{background:linear-gradient(180deg,rgba(17,27,37,.95),rgba(13,21,29,.95));border:1px solid var(--border);border-radius:15px;overflow:hidden;min-width:0}
-  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 15px;border-bottom:1px solid rgba(30,45,59,.85)}
-  .panel-head h2{margin:0;font-size:13px;font-weight:620}.panel-head .hint{color:var(--dim);font-size:11px;font-family:var(--mono)}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap}.tab{background:#0b131a;color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:4px 10px;cursor:pointer;font:12px var(--sans)}.tab.active{color:var(--green);border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.1)}
-  .tablewrap{overflow:auto;max-height:420px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 24px;border-bottom:1px solid var(--border);background:rgba(8,13,18,.84)}
+  .brand{display:flex;align-items:center;gap:11px}.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(52,211,153,.25),rgba(34,211,238,.16));border:1px solid rgba(52,211,153,.35);color:var(--green);font-weight:700}
+  .brand h1{margin:0;font-size:16px}.brand p{margin:1px 0 0;font-size:11px;color:var(--dim)}
+  .controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font:inherit}
+  .btn{background:#111b25;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 11px;cursor:pointer;font:12px var(--sans)}
+  main{max-width:980px;margin:0 auto;padding:42px 22px 44px}
+  #err{margin-bottom:16px;padding:10px 13px;border-radius:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);color:#fecaca;font:12px var(--mono);white-space:pre-wrap}
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:linear-gradient(180deg,rgba(20,31,42,.95),rgba(14,23,32,.95));border:1px solid var(--border);border-radius:18px;padding:26px 28px;min-height:230px;display:flex;flex-direction:column;justify-content:space-between}
+  .card .label{color:var(--dim);font-size:12px;letter-spacing:.5px;text-transform:uppercase}
+  .card .value{font:700 58px/1.05 var(--mono);letter-spacing:-2px;margin:16px 0 6px}
+  .card .value small{font:500 16px var(--sans);letter-spacing:0;color:var(--muted);margin-left:6px}
+  .green{color:var(--green)}.cyan{color:var(--cyan)}.amber{color:var(--amber)}.red{color:var(--red)}
+  .card .sub{color:var(--muted);font-size:12.5px;line-height:1.6}
+  .recent{margin-top:22px;background:linear-gradient(180deg,rgba(17,27,37,.92),rgba(13,21,29,.92));border:1px solid var(--border);border-radius:14px;overflow:hidden}
+  .recent-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 15px;border-bottom:1px solid rgba(30,45,59,.8);font-size:12px;color:var(--muted)}
   table{width:100%;border-collapse:collapse;font-size:12px}
-  th{position:sticky;top:0;z-index:1;text-align:left;background:#0d161e;color:var(--dim);font-size:10.5px;font-weight:550;text-transform:uppercase;letter-spacing:.4px;padding:8px 11px;border-bottom:1px solid var(--border);white-space:nowrap}
-  td{padding:8px 11px;border-bottom:1px solid rgba(30,45,59,.45);vertical-align:middle}
-  tbody tr{cursor:pointer}tbody tr:hover td{background:rgba(52,211,153,.04)}tbody tr.selected td{background:rgba(34,211,238,.07)}
-  td.num,th.num{text-align:right;font-family:var(--mono);white-space:nowrap}
-  td.time{font-family:var(--mono);color:var(--dim);font-size:11px;white-space:nowrap}
-  td.mono{font-family:var(--mono);font-size:11.5px}
-  .pos{color:var(--green)}.neg{color:var(--red);font-weight:650}.zero{color:var(--dim)}
-  .badge{display:inline-block;padding:1px 7px;border-radius:99px;border:1px solid var(--border);font:10.5px var(--mono);color:var(--muted);background:#0b131a;white-space:nowrap}
-  .badge.ok{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1)}
-  .badge.denied{color:var(--cyan);border-color:rgba(34,211,238,.3);background:rgba(34,211,238,.1)}
-  .badge.err{color:var(--red);border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.1)}
-  .badge.inc{color:var(--red);border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.11)}
-  .empty{padding:28px 16px;text-align:center;color:var(--dim);font-size:12px;line-height:1.7}
-  .grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:15px;margin-top:15px;align-items:start}
-  .detail-body{padding:13px 15px;display:flex;flex-direction:column;gap:11px}
-  .summaryline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .bigdelta{font:650 22px var(--mono)}.bigdelta.pos{color:var(--green)}.bigdelta.neg{color:var(--red)}
-  .meta{color:var(--muted);font-size:11.5px;word-break:break-word}
-  .steps{display:flex;flex-direction:column;gap:8px}
-  .step{border:1px solid rgba(30,45,59,.85);background:#0b131a;border-radius:10px;padding:9px 10px}
-  .step-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:5px}
-  .step-name{font:11.5px var(--mono);color:var(--text)}
-  .step-delta{font:600 12px var(--mono)}
-  .step-attrs{font:11px var(--mono);color:var(--muted);white-space:pre-wrap;word-break:break-word;max-height:130px;overflow:auto;background:#080e14;border:1px solid rgba(30,45,59,.6);border-radius:7px;padding:7px 8px;margin-top:5px}
-  details{margin-top:6px}summary{cursor:pointer;color:var(--dim);font-size:11px;user-select:none}
-  .rawjson{font:11px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word;background:#080e14;border:1px solid rgba(30,45,59,.6);border-radius:7px;padding:8px;margin-top:6px;max-height:240px;overflow:auto;color:#b9c9d8}
-  .breaklist{padding:12px 15px;display:flex;flex-direction:column;gap:9px}
-  .brow{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:12px}.brow .m{color:var(--muted);font-family:var(--mono);font-size:11px;word-break:break-word}
-  .bar{height:4px;border-radius:99px;background:#0a1118;overflow:hidden;grid-column:1/-1}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--cyan))}
-  .footer{margin-top:16px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--dim);font-size:11px;font-family:var(--mono)}
+  th{text-align:left;color:var(--dim);font-size:10.5px;font-weight:500;text-transform:uppercase;letter-spacing:.4px;padding:8px 15px;border-bottom:1px solid var(--border)}
+  td{padding:9px 15px;border-bottom:1px solid rgba(30,45,59,.45);font-family:var(--mono);font-size:12px}
+  td.r,th.r{text-align:right}
+  .empty{padding:22px;text-align:center;color:var(--dim);font-size:12px}
+  .pill{display:inline-block;padding:1px 7px;border-radius:99px;border:1px solid var(--border);font-size:11px}
+  .pill.ok{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1)}.pill.bad{color:var(--red);border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.1)}
+  .footer{margin-top:20px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--dim);font-size:11px;font-family:var(--mono)}
   .footer a{color:var(--muted)}
-  .live{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--green);font-family:var(--mono)}.live i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s infinite}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-  @media(max-width:1050px){.kpis{grid-template-columns:repeat(3,1fr)}.grid2{grid-template-columns:1fr}}
-  @media(max-width:640px){main{padding:14px 12px 40px}.topbar{padding:11px 12px}.kpis{grid-template-columns:repeat(2,1fr)}.kpi .value{font-size:20px}}
+  @media(max-width:700px){.hero{grid-template-columns:1fr}.card .value{font-size:44px}main{padding:22px 14px}}
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">
-    <div class="logo">◈</div>
-    <div><h1>tokensave · token 节省追踪</h1><p>每条工具调用省了多少 · 在哪里省的 · 哪里在增大</p></div>
-  </div>
+  <div class="brand"><div class="logo">◈</div><div><h1>tokensave</h1><p>节省了多少 token · 输出质量如何</p></div></div>
   <div class="controls">
-    <span class="live"><i></i> live</span>
-    <label class="field">Project <select id="project"><option value="all">all projects</option></select></label>
-    <label class="switch"><input type="checkbox" id="auto" checked> 自动刷新</label>
+    <label>Project <select id="project"><option value="all">all projects</option></select></label>
     <button class="btn" id="refresh" type="button">↻ 刷新</button>
-    <span class="pill" id="otlp-pill" title="OTLP export switch (dev only)"><i></i> OTLP off</span>
+    <span>auto 3s</span>
   </div>
 </header>
 <main>
   <div id="err" hidden></div>
-
-  <section class="kpis">
-    <div class="kpi">
-      <div class="label">本页 Trace 净节省</div>
-      <div class="value green" id="kpi-net">—</div>
-      <div class="sub" id="kpi-net-sub">—</div>
+  <section class="hero">
+    <div class="card">
+      <div>
+        <div class="label">节省 Token 数</div>
+        <div class="value green" id="saved">—</div>
+      </div>
+      <div class="sub" id="saved-sub">—</div>
     </div>
-    <div class="kpi">
-      <div class="label">其中增大</div>
-      <div class="value" id="kpi-inc">0</div>
-      <div class="sub" id="kpi-inc-sub">没有发现上下文增大</div>
-    </div>
-    <div class="kpi">
-      <div class="label">全时段节省（过滤 + Hook）</div>
-      <div class="value cyan" id="kpi-all">—</div>
-      <div class="sub" id="kpi-all-sub">—</div>
-    </div>
-    <div class="kpi">
-      <div class="label">输出质量（信息保留）</div>
-      <div class="value green" id="kpi-quality">—</div>
-      <div class="sub" id="kpi-quality-sub">按 key token / 关键行保留估算</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Traced 工具调用</div>
-      <div class="value" id="kpi-traces">—</div>
-      <div class="sub" id="kpi-traces-sub">—</div>
-    </div>
-    <div class="kpi">
-      <div class="label">可检索索引 / 代码图</div>
-      <div class="value amber" id="kpi-index">—</div>
-      <div class="sub" id="kpi-index-sub">—</div>
+    <div class="card">
+      <div>
+        <div class="label">输出质量</div>
+        <div class="value cyan" id="quality">—</div>
+      </div>
+      <div class="sub" id="quality-sub">—</div>
     </div>
   </section>
-
-  <section class="panel">
-    <div class="panel-head">
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <h2>Trace ledger · 一条信息一条 trace</h2>
-        <div class="tabs" id="dir-tabs">
-          <button class="tab active" data-dir="all" type="button">全部</button>
-          <button class="tab" data-dir="saving" type="button">只节省</button>
-          <button class="tab" data-dir="increase" type="button">只增大</button>
-        </div>
-      </div>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <span class="hint" id="ledger-hint">—</span>
-        <a class="btn" id="csv-link" href="/api/traces.csv?project=all">导出 CSV</a>
-      </div>
-    </div>
-    <div class="tablewrap">
-      <table>
-        <thead><tr>
-          <th>time</th><th>tool</th><th class="num">raw → final</th><th class="num">节省 tokens</th>
-          <th>在哪里节省</th><th class="num">质量</th><th class="num">steps</th><th>status</th>
-        </tr></thead>
-        <tbody id="traces-body"></tbody>
-      </table>
-    </div>
+  <section class="recent">
+    <div class="recent-head"><span>最近 tool 调用</span><span id="recent-hint">—</span></div>
+    <table>
+      <thead><tr><th>time</th><th>tool</th><th class="r">节省 token</th><th class="r">输出质量</th></tr></thead>
+      <tbody id="recent-body"></tbody>
+    </table>
   </section>
-
-  <section class="grid2">
-    <div class="panel">
-      <div class="panel-head"><h2>Trace 详情 · 每一步的增大 / 减少</h2><span class="hint" id="detail-hint">点击上面一行</span></div>
-      <div class="detail-body" id="trace-detail">
-        <div class="empty">点击任意一条 trace，查看 before → filter → after 每一步的 token 变化和原始数据。</div>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h2>节省来源分布</h2><span class="hint" id="break-hint">当前列表</span></div>
-      <div class="breaklist" id="breakdown">
-        <div class="empty">暂无 trace 数据</div>
-      </div>
-    </div>
-  </section>
-
   <div class="footer">
-    <span id="stamp">connecting…</span>
-    <span>API: <a href="/api/traces?project=all" target="_blank">/api/traces</a> · <a href="/api/traces.csv?project=all" target="_blank">/api/traces.csv</a> · <a href="/api/overview?project=all" target="_blank">/api/overview</a> · <a href="/api/health" target="_blank">/api/health</a> · OTLP 开关：<code>tokensave otlp on|off|status</code></span>
+    <span id="stamp">—</span>
+    <span>API: <a href="/api/summary?project=all" target="_blank">/api/summary</a> · <a href="/api/traces?project=all" target="_blank">/api/traces</a> · <a href="/api/traces.csv?project=all" target="_blank">来自 /api/traces.csv</a></span>
   </div>
 </main>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const fmt = n => new Intl.NumberFormat('en-US').format(Number(n || 0));
-  const fmtB = n => { n = Number(n || 0); if (Math.abs(n) < 1024) return `${n} B`; if (Math.abs(n) < 1048576) return `${(n/1024).toFixed(n%1024?1:0)} KB`; return `${(n/1048576).toFixed(2)} MB`; };
-  const fmtT = ts => ts ? new Date(ts*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}) : '—';
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; };
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   let project = localStorage.getItem('tokensave.project') || 'all';
-  let direction = 'all';
-  let allTraces = [];
-  let selectedId = null;
-  let timer = null, loading = false;
-
-  function qs(obj={}) { const p = new URLSearchParams({project}); Object.entries(obj).forEach(([k,v]) => { if (v !== undefined && v !== null && v !== '') p.set(k,v); }); return p.toString(); }
-  async function getJSON(url) { const r = await fetch(url, {cache:'no-store'}); if (!r.ok) throw new Error(`${url} → HTTP ${r.status}\n${(await r.text()).slice(0,300)}`); return r.json(); }
-  function showErr(err) { const b = $('err'); if (!err) { b.hidden = true; b.textContent=''; return; } b.hidden=false; b.textContent=String(err.message || err); }
-  const signedTok = n => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(Math.abs(n))}` : '0') + ' tok';
-  const deltaCls = n => n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero';
-
-  function renderOverview(o, h) {
-    const sel = $('project');
-    const projects = o.projects || [];
-    if (sel.options.length !== projects.length + 1) {
-      sel.innerHTML = ''; sel.appendChild(new Option('all projects','all')); projects.forEach(p => sel.appendChild(new Option(p,p)));
-    }
+  async function get(url) { const r = await fetch(url, {cache:'no-store'}); if (!r.ok) throw new Error(`${url} → HTTP ${r.status}`); return r.json(); }
+  function showErr(e) { const b = $('err'); if (!e) { b.hidden = true; return; } b.hidden = false; b.textContent = String(e.message || e); }
+  function qs(extra={}) { const p = new URLSearchParams({project}); for (const k in extra) p.set(k, extra[k]); return p.toString(); }
+  function render(sum, traces) {
+    const sel = $('project'), ps = sum.projects || [];
+    if (sel.options.length !== ps.length + 1) { sel.innerHTML = ''; sel.appendChild(new Option('all projects','all')); ps.forEach(p => sel.appendChild(new Option(p,p))); }
     if (![...sel.options].some(x => x.value === project)) project = 'all';
     sel.value = project;
-    const f = o.filter || {}, hi = o.hookIndex || {}, ss = o.sources || {}, g = o.graph || {};
-    const allTok = (f.savedTok || 0) + Math.round((hi.savedBytes || 0) / 4);
-    $('kpi-all').textContent = fmt(allTok);
-    $('kpi-all-sub').textContent = `过滤 ~${fmt(f.savedTok || 0)} tok (${fmt(f.Commands || 0)} 条) + Hook ~${fmt(Math.round((hi.savedBytes || 0) / 4))} tok (${fmt(hi.events || 0)} 次)`;
-    $('kpi-index').textContent = fmt(ss.chunks || 0);
-    $('kpi-index-sub').textContent = `${fmt(ss.sources || 0)} sources · ${fmtB(ss.bytes || 0)} · 代码图 ${fmt(g.files || 0)} 文件 / ${fmt(g.nodes || 0)} 节点`;
-    const otlp = !!h.otlpEnabled, pill = $('otlp-pill');
-    pill.className = 'pill' + (otlp ? ' on' : '');
-    pill.innerHTML = ''; pill.appendChild(el('i')); pill.appendChild(document.createTextNode(otlp ? ' OTLP ON' : ' OTLP off'));
-    pill.title = otlp ? `OTLP export → ${h.otlpEndpoint || ''}` : 'OTLP 导出默认关闭；需要开发时运行 tokensave otlp on';
-    $('stamp').textContent = `updated ${new Date(o.generatedAt).toLocaleTimeString()} · recall ${fmt(o.recallEntries || 0)} · ${o.dbPath || ''}`;
-  }
-
-  function computeKpis() {
-    let net = 0, saves = 0, incs = 0, incTok = 0;
-    for (const t of allTraces) {
-      const st = t.savedTokens || 0;
-      net += st;
-      if (st < 0) { incs++; incTok += -st; } else if (st > 0) saves++;
-    }
-    const netEl = $('kpi-net');
-    netEl.textContent = signedTok(net).replace(' tok','');
-    netEl.className = 'value ' + (net > 0 ? 'green' : net < 0 ? 'red' : '');
-    $('kpi-net-sub').textContent = `${fmt(saves)} 条有节省 · ${fmt(incs)} 条有增大 · 最近 ${fmt(allTraces.length)} 条 trace`;
-    let qSum = 0, qCount = 0, qMin = 100, lost = 0;
-    for (const t of allTraces) {
-      if (typeof t.qualityScore === 'number' && t.qualityScore >= 0) {
-        qSum += t.qualityScore; qCount++; qMin = Math.min(qMin, t.qualityScore);
-        lost += t.qualityCriticalLost || 0;
-      }
-    }
-    const qEl = $('kpi-quality');
-    if (qCount) {
-      const avg = Math.round(qSum / qCount);
-      qEl.textContent = avg + '%';
-      qEl.className = 'value ' + (avg >= 85 && !lost ? 'green' : avg >= 60 ? 'amber' : 'red');
-      $('kpi-quality-sub').textContent = `最低 ${qMin}% · 丢失关键行 ${lost} 条 (${qCount} 条可评估)`;
+    $('saved').textContent = fmt(sum.savedTokens);
+    $('saved-sub').textContent = `过滤 ~${fmt(sum.filterSavedTokens)} tok（${fmt(sum.filteredCommands)} 条） + Hook ~${fmt(sum.hookSavedTokens)} tok（${fmt(sum.hookIndexEvents)} 次）· 已处理 ${fmt(sum.rawBytesProcessed)} B`;
+    const q = $('quality');
+    if (sum.qualityEvaluatedTraces > 0) {
+      q.innerHTML = `${sum.qualityScore}<small>%</small>`;
+      q.className = 'value ' + (sum.qualityScore >= 85 && !sum.qualityCriticalLost ? 'cyan' : sum.qualityScore >= 60 ? 'amber' : 'red');
+      $('quality-sub').textContent = `平均信息保留率 · ${sum.qualityEvaluatedTraces} 条可评估 trace · 最低 ${sum.qualityMin}% · 丢失关键行 ${sum.qualityCriticalLost}`;
     } else {
-      qEl.textContent = '—'; qEl.className = 'value';
-      $('kpi-quality-sub').textContent = '暂无带质量数据的 trace';
+      q.textContent = '—'; q.className = 'value cyan'; $('quality-sub').textContent = '暂无带质量数据的 trace（运行工具调用后生成）';
     }
-    const incEl = $('kpi-inc');
-    incEl.textContent = incs ? `+${fmt(incTok)}` : '0';
-    incEl.className = 'value ' + (incs ? 'red' : 'green');
-    $('kpi-inc-sub').textContent = incs ? `${fmt(incs)} 条调用让上下文变大了（见红色行）` : '没有发现上下文增大';
-    $('kpi-traces').textContent = fmt(allTraces.length);
-    $('kpi-traces-sub').textContent = '每条 trace = 一次工具调用 before → filter → after';
-  }
-
-  function renderTraces() {
-    const body = $('traces-body');
-    body.innerHTML = '';
-    const rows = allTraces.filter(t => direction === 'all' ? true : direction === 'saving' ? (t.savedTokens || 0) > 0 : (t.savedTokens || 0) < 0);
-    $('ledger-hint').textContent = `${rows.length} shown · ${allTraces.length} loaded`;
-    $('csv-link').href = '/api/traces.csv?' + qs();
-    if (!rows.length) {
-      const td = el('td', 'empty', allTraces.length ? '当前筛选条件下没有 trace。' : '暂无 trace。重启 OpenCode / Claude Code 后，新的工具调用会逐条记录 before → filter → after。历史过滤/索引仍计入上方“全时段节省”。');
-      td.colSpan = 8;
-      const tr = el('tr'); tr.appendChild(td); body.appendChild(tr); return;
-    }
+    $('stamp').textContent = `updated ${new Date(sum.generatedAt).toLocaleTimeString()} · db ${sum.dbPath || ''}`;
+    const body = $('recent-body'); body.innerHTML = '';
+    const rows = (traces || []).slice(0, 8);
+    $('recent-hint').textContent = `${rows.length} / ${sum.traces || 0} trace`;
+    if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', '暂无 trace：运行一条命令或读文件后出现'); td.colSpan = 4; tr.appendChild(td); body.appendChild(tr); return; }
     for (const t of rows) {
       const tr = el('tr');
-      if (t.traceId === selectedId) tr.className = 'selected';
-      tr.appendChild(el('td', 'time', fmtT(t.startedNs / 1e9)));
-      const tool = el('td', 'mono', (t.tool || '—') + (t.agent ? ` · ${t.agent}` : ''));
-      tr.appendChild(tool);
-      tr.appendChild(el('td', 'num', `${fmtB(t.rawBytes || 0)} → ${fmtB(t.outputBytes || 0)}`));
-      const delta = el('td', 'num ' + deltaCls(t.savedTokens || 0), signedTok(t.savedTokens || 0));
-      tr.appendChild(delta);
-      const mech = el('td', 'mono', t.mechanism || '—');
-      mech.title = t.mechanism || '';
-      tr.appendChild(mech);
-      const qtd = el('td', 'num');
+      tr.appendChild(el('td', '', new Date(t.startedNs / 1e6).toLocaleTimeString()));
+      tr.appendChild(el('td', '', `${t.tool || '—'}${t.agent ? ' · ' + t.agent : ''}`));
+      const st = t.savedTokens || 0;
+      const td = el('td', 'r');
+      td.appendChild(el('span', st < 0 ? 'red' : st > 0 ? 'green' : '', (st > 0 ? '+' : st < 0 ? '−' : '') + fmt(Math.abs(st)) + ' tok'));
+      tr.appendChild(td);
+      const qd = el('td', 'r');
       if (typeof t.qualityScore === 'number' && t.qualityScore >= 0) {
-        const qb = el('span', 'badge ' + ((t.qualityCriticalLost || 0) > 0 || t.qualityScore < 60 ? 'inc' : t.qualityScore >= 85 ? 'ok' : ''), `${t.qualityScore}%` + ((t.qualityCriticalLost || 0) > 0 ? ` ⚠${t.qualityCriticalLost}` : ''));
-        qb.title = `信息保留评分（启发式）· salient ${t.qualitySalientPct || 0}% · lost critical lines ${t.qualityCriticalLost || 0}`;
-        qtd.appendChild(qb);
-      } else qtd.textContent = '—';
-      tr.appendChild(qtd);
-      tr.appendChild(el('td', 'num', String(t.spanCount || 0)));
-      const std = el('td');
-      const b = el('span', 'badge ' + (t.status === 'denied' ? 'denied' : t.status === 'error' ? 'err' : 'ok'), t.status || 'ok');
-      std.appendChild(b); tr.appendChild(std);
-      tr.addEventListener('click', () => { selectedId = t.traceId; renderTraces(); loadDetail(t.traceId); });
-      body.appendChild(tr);
+        const b = el('span', 'pill ' + ((t.qualityCriticalLost || 0) > 0 || t.qualityScore < 60 ? 'bad' : 'ok'), `${t.qualityScore}%` + ((t.qualityCriticalLost || 0) > 0 ? ` ⚠${t.qualityCriticalLost}` : ''));
+        qd.appendChild(b);
+      } else qd.textContent = '—';
+      tr.appendChild(qd); body.appendChild(tr);
     }
   }
-
-  function renderBreakdown() {
-    const root = $('breakdown'); root.innerHTML = '';
-    const map = new Map();
-    for (const t of allTraces) {
-      const k = t.mechanism || '(none)';
-      const cur = map.get(k) || { count: 0, saved: 0, inc: 0 };
-      cur.count++; const s = t.savedTokens || 0;
-      if (s < 0) cur.inc += -s; else cur.saved += s;
-      map.set(k, cur);
-    }
-    if (!map.size) { root.appendChild(el('div', 'empty', '暂无 trace 数据')); return; }
-    const max = Math.max(1, ...[...map.values()].map(x => Math.max(x.saved, x.inc)));
-    [...map.entries()].sort((a,b) => (b[1].saved + b[1].inc) - (a[1].saved + a[1].inc)).forEach(([k,v]) => {
-      const row = el('div', 'brow');
-      row.appendChild(el('div', 'm', `${k} · ${v.count} 条`));
-      const val = el('div', v.inc ? 'neg' : 'pos', v.inc ? `+${fmt(v.inc)} 增大 / 省 ${fmt(v.saved)}` : `+${fmt(v.saved)} tok`);
-      row.appendChild(val);
-      const bar = el('div', 'bar'); const i = el('i');
-      i.style.width = Math.min(100, Math.round(100 * (v.saved + v.inc) / max)) + '%';
-      if (v.inc > v.saved) i.style.background = 'linear-gradient(90deg,var(--red),#fb923c)';
-      bar.appendChild(i); row.appendChild(bar);
-      root.appendChild(row);
-    });
-    $('break-hint').textContent = `当前 ${allTraces.length} 条 trace`;
-  }
-
-  function attrText(attrs) {
-    if (!attrs) return '';
-    const keys = Object.keys(attrs).sort();
-    return keys.map(k => `${k}: ${typeof attrs[k] === 'object' ? JSON.stringify(attrs[k]) : attrs[k]}`).join('\n');
-  }
-
-  function renderDetail(trace) {
-    const root = $('trace-detail'); root.innerHTML = '';
-    $('detail-hint').textContent = trace.traceId;
-    const line = el('div', 'summaryline');
-    line.appendChild(el('span', 'bigdelta ' + deltaCls(trace.savedTokens || 0), signedTok(trace.savedTokens || 0)));
-    line.appendChild(el('span', 'badge ' + (trace.status === 'denied' ? 'denied' : trace.status === 'error' ? 'err' : 'ok'), trace.status || 'ok'));
-    if ((trace.savedTokens || 0) < 0) line.appendChild(el('span', 'badge inc', '上下文增大'));
-    line.appendChild(el('span', 'meta', `${fmtB(trace.rawBytes || 0)} → ${fmtB(trace.outputBytes || 0)} · ${trace.durationMs || 0} ms`));
-    if (typeof trace.qualityScore === 'number' && trace.qualityScore >= 0) {
-      line.appendChild(el('span', 'badge ' + ((trace.qualityCriticalLost || 0) > 0 || trace.qualityScore < 60 ? 'inc' : trace.qualityScore >= 85 ? 'ok' : ''), `输出质量 ${trace.qualityScore}% · 关键行丢失 ${trace.qualityCriticalLost || 0}`));
-    }
-    root.appendChild(line);
-    const meta = el('div', 'meta', `trace ${trace.traceId}\ntool ${trace.tool || '—'} · agent ${trace.agent || '—'} · project ${trace.project || '—'} · session ${trace.session || '—'}\ncall ${trace.callId || '—'} · message ${trace.messageId || '—'} · ${trace.mechanism || '—'}`);
-    meta.style.whiteSpace = 'pre-wrap'; root.appendChild(meta);
-
-    const steps = el('div', 'steps');
-    for (const sp of (trace.spans || [])) {
-      const box = el('div', 'step');
-      const head = el('div', 'step-head');
-      head.appendChild(el('span', 'step-name', `${sp.name} · +${Math.round(sp.offsetMs || 0)}ms · ${sp.durationMs || 0}ms`));
-      head.appendChild(el('span', 'step-delta ' + deltaCls(sp.savedTokens || 0), sp.savedTokens ? signedTok(sp.savedTokens) + ` (${fmtB(sp.savedBytes)})` : '0 tok'));
-      box.appendChild(head);
-      const attrs = sp.attrs || {};
-      const bits = [];
-      for (const k of ['filter','action','source_id','digest','command','raw_bytes','output_bytes','input_bytes','returned_bytes','denied_bytes','saved_tokens','exit_code','recall_hash','path','quality_score','quality_salient_pct','quality_critical_lost']) {
-        if (attrs[k] !== undefined && attrs[k] !== '' && attrs[k] !== null) bits.push(`${k}=${attrs[k]}`);
-      }
-      if (bits.length) box.appendChild(el('div', 'step-attrs', bits.join('  ')));
-      const det = el('details');
-      det.appendChild(el('summary', '', 'raw span JSON'));
-      det.appendChild(el('pre', 'rawjson', JSON.stringify(sp, null, 2)));
-      box.appendChild(det);
-      steps.appendChild(box);
-    }
-    root.appendChild(steps);
-    const detAll = el('details');
-    detAll.appendChild(el('summary', '', '完整 trace JSON（开发者原始数据）'));
-    detAll.appendChild(el('pre', 'rawjson', JSON.stringify(trace, null, 2)));
-    root.appendChild(detAll);
-    const copy = el('button', 'btn', '复制 trace JSON');
-    copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(JSON.stringify(trace, null, 2)); copy.textContent = '已复制 ✓'; setTimeout(() => copy.textContent = '复制 trace JSON', 1500); } catch {} });
-    root.appendChild(copy);
-  }
-
-  async function loadDetail(id) {
-    try { const d = await getJSON('/api/traces/' + encodeURIComponent(id)); renderDetail(d.trace); }
-    catch (e) { showErr(e); }
-  }
-
-  async function loadAll() {
+  let loading = false;
+  async function load() {
     if (loading) return; loading = true;
     try {
-      const [ov, health, tr] = await Promise.all([
-        getJSON('/api/overview?' + qs()),
-        getJSON('/api/health'),
-        getJSON('/api/traces?' + qs({limit: 100})),
-      ]);
-      allTraces = tr.traces || [];
-      renderOverview(ov, health);
-      computeKpis();
-      renderTraces();
-      renderBreakdown();
-      if (selectedId) {
-        if (allTraces.some(t => t.traceId === selectedId)) loadDetail(selectedId);
-        else { selectedId = null; $('trace-detail').innerHTML = '<div class="empty">该 trace 不在当前列表/项目里。</div>'; }
-      }
-      showErr(null);
+      const [sum, tr] = await Promise.all([get('/api/summary?' + qs()), get('/api/traces?' + qs({limit: 8}))]);
+      sum.projects = (await get('/api/overview?' + qs())).projects || [];
+      render(sum, tr.traces || []); showErr(null);
     } catch (e) { showErr(e); } finally { loading = false; }
   }
-
-  $('project').addEventListener('change', e => { project = e.target.value; localStorage.setItem('tokensave.project', project); selectedId = null; $('trace-detail').innerHTML = '<div class="empty">点击任意一条 trace，查看每一步的 token 变化和原始数据。</div>'; $('detail-hint').textContent='点击上面一行'; loadAll(); });
-  $('refresh').addEventListener('click', loadAll);
-  $('dir-tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (!b) return; direction = b.dataset.dir; [...$('dir-tabs').children].forEach(x => x.classList.toggle('active', x === b)); renderTraces(); });
-  function schedule() { if (timer) clearInterval(timer); timer = null; if ($('auto').checked) timer = setInterval(() => { if (!document.hidden) loadAll(); }, 3000); }
-  $('auto').addEventListener('change', schedule);
+  $('project').addEventListener('change', e => { project = e.target.value; localStorage.setItem('tokensave.project', project); load(); });
+  $('refresh').addEventListener('click', load);
   $('project').value = project;
-  loadAll(); schedule();
+  load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
 })();
 </script>
 </body>

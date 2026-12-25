@@ -36,6 +36,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/traces/", s.handleTraceDetail)
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/overview", s.handleOverview)
+	mux.HandleFunc("/api/summary", s.handleSummary)
 	mux.HandleFunc("/api/history", s.handleHistory)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.HandleFunc("/api/sources", s.handleSources)
@@ -201,6 +202,74 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		EventsByKind:  kinds,
 		Projects:      projects,
 		DBPath:        s.DBPath,
+	})
+}
+
+func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
+	project := projectFromRequest(r)
+	g, err := s.ST.Gain(project)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	h := s.ST.HookStats(project)
+	src := s.ST.SourceStats(project)
+	traces, _ := s.queryTraces(project, 500)
+	sumQuality, qCount, qMin, lost, savedTraces, increased := 0, 0, 100, 0, 0, 0
+	tracedSaved := 0
+	for _, t := range traces {
+		if t.QualityScore >= 0 {
+			sumQuality += t.QualityScore
+			qCount++
+			if t.QualityScore < qMin {
+				qMin = t.QualityScore
+			}
+			lost += t.QualityCriticalLost
+		}
+		tracedSaved += t.SavedTokens
+		if t.SavedTokens < 0 {
+			increased++
+		} else if t.SavedTokens > 0 {
+			savedTraces++
+		}
+	}
+	qual := 0
+	if qCount > 0 {
+		qual = sumQuality / qCount
+	}
+	label := project
+	if label == "" {
+		label = "all"
+	}
+	filterTok := g.SavedTok
+	hookTok := h.SavedBytes / 4
+	writeJSON(w, http.StatusOK, map[string]any{
+		"project":           label,
+		"generatedAt":       time.Now().UTC().Format(time.RFC3339),
+		"savedTokens":       filterTok + hookTok,
+		"filterSavedTokens": filterTok,
+		"hookSavedTokens":   hookTok,
+		"rawBytesProcessed": g.RawBytes + h.RawBytes,
+		"qualityScore":      qual,
+		"qualityMin": func() int {
+			if qCount == 0 {
+				return -1
+			}
+			return qMin
+		}(),
+		"qualityEvaluatedTraces": qCount,
+		"qualityCriticalLost":    lost,
+		"filteredCommands":       g.Commands,
+		"hookIndexEvents":        h.Events,
+		"traces":                 len(traces),
+		"tracesSavedTokens":      tracedSaved,
+		"tracesWithSavings":      savedTraces,
+		"tracesIncreased":        increased,
+		"sources":                src.Sources,
+		"sourcesBytes":           src.Bytes,
+		"sourcesChunks":          src.Chunks,
+		"recallEntries":          s.ST.RecallCount(),
+		"dbPath":                 s.DBPath,
 	})
 }
 

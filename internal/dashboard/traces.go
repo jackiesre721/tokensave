@@ -147,6 +147,14 @@ func summarizeTrace(m traceMeta, spans []traceSpanItem) traceSummary {
 			}
 		}
 		spans[i].SavedTokens = spans[i].SavedBytes / 4
+		if _, ok := spans[i].Attrs["quality_score"]; ok {
+			q := attrInt(spans[i].Attrs, "quality_score")
+			if t.QualityScore < 0 || q < t.QualityScore {
+				t.QualityScore = q
+				t.QualitySalientPct = attrFloat(spans[i].Attrs, "quality_salient_pct")
+			}
+			t.QualityCriticalLost += attrInt(spans[i].Attrs, "quality_critical_lost")
+		}
 	}
 	t.Spans = spans
 

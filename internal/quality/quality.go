@@ -99,6 +99,12 @@ func Check(raw, delivered string) Report {
 		if len(t) < 8 || !criticalRe.MatchString(t) {
 			continue
 		}
+		// Code definitions that happen to mention an error return type are
+		// not error/log lines; only count real diagnostics/log lines.
+		low := strings.ToLower(t)
+		if strings.Contains(low, "func ") || strings.Contains(low, "def ") || strings.Contains(low, "class ") || strings.Contains(low, "type ") {
+			continue
+		}
 		n := normLine(t)
 		if seenLine[n] {
 			continue

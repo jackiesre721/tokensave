@@ -163,19 +163,20 @@ python3 evals/quality_eval.py --fresh   # 报告写入 evals/reports/quality_eva
 tokensave serve --open      # http://127.0.0.1:7788
 ```
 
-页面现在是 **Token 节省追踪台**，不是泛泛的统计大盘：
+页面只展示两个用户最关心的数字，并保留最近 8 条工具调用的 `节省 token / 输出质量` 摘要：
 
-- 顶部 KPI：本页 trace 净节省、**其中增大**（红色，无增大显示 0）、全时段过滤+Hook 节省、trace 数、索引/代码图
-- Trace ledger 表格：每行一条工具调用，显示 `raw → final`、**带符号节省 token**、在哪里省（`filter:git-status → after-replace` 等）、步骤数；可按“只节省 / 只增大”筛选；红色行就是增大
-- 点击任意一行：逐步显示 `hook.before → filter.run → hook.after` 每一步的 token 变化、字节变化、原始 span JSON 和完整 trace JSON
-- 节省来源分布（按 mechanism 聚合）
-- `导出 CSV` 给开发者做二次分析
+- 大卡片 1：**节省 Token 数**（全时段过滤 + Hook）
+- 大卡片 2：**输出质量**（可评估 trace 的平均信息保留率、最低值、丢失关键行数）
+- 下方仅显示最近 8 条记录的 `time / tool / savedTokens / qualityScore`
+
+详细的逐步 trace、span 原始 JSON、增大定位、CSV 导出都只通过 API 提供（开发者用，不占页面）：
 
 JSON API：
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/traces?project=all\|name&direction=saving\|increase&limit=100` | Trace 列表（含 signed savedTokens / savedBytes / mechanism / status） |
+| GET | `/api/summary?project=all\|name` | 首页两个核心数字：savedTokens、qualityScore、质量统计 |
+| GET | `/api/traces?project=all\|name&direction=saving\|increase&limit=100` | Trace 列表（含 signed savedTokens / qualityScore / mechanism / status） |
 | GET | `/api/traces/{traceId}` | 单条 trace 详情 + 每一步 span（attrs 原始数据） |
 | GET | `/api/traces.csv?project=all` | 导出全部 trace 明细（开发者分析用） |
 | GET | `/api/overview?project=all\|name` | 全时段 filter / hookIndex / sources / graph |
