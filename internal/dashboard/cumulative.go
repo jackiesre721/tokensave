@@ -1,0 +1,305 @@
+package dashboard
+
+import (
+	"bufio"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+// cumulativeStats estimates savings across the whole multi-turn session: a
+// compressed tool output is not sent once, it is resent in every later LLM
+// request of the same session until the session ends or the context is
+// compacted. For each trace we multiply its one-shot saved tokens by the number
+// of assistant requests recorded after it in the same session.
+//
+// Request timestamps come from OpenCode's local SQLite DB
+// (~/.local/share/opencode/opencode.db, table session_message) and Claude Code
+// transcripts (~/.claude/projects/*/<session>.jsonl). If a session has no
+// request data we fall back to a multiplier of 1 (the one-shot saving) so the
+// estimate never invents savings.
+type cumulativeStats struct {
+	Available            bool    `json:"available"`
+	OneShotTokens        int64   `json:"oneShotTraceTokens"`
+	EstimatedTotalTokens int64   `json:"estimatedTotalTokens"`
+	AverageMultiplier    float64 `json:"averageMultiplier"`
+	MatchedSessions      int     `json:"matchedSessions"`
+	TotalSessions        int     `json:"totalSessions"`
+	RequestsAnalyzed     int     `json:"requestsAnalyzed"`
+	Source               string  `json:"source"`
+	Note                 string  `json:"note"`
+}
+
+func opencodeDBPath() string {
+	if p := os.Getenv("TOKENSAVE_OPENCODE_DB"); p != "" {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share", "opencode", "opencode.db")
+}
+
+func claudeProjectsDir() string {
+	if p := os.Getenv("TOKENSAVE_CLAUDE_PROJECTS"); p != "" {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".claude", "projects")
+}
+
+type savedTrace struct {
+	session string
+	endMs   int64
+	tokens  int64
+}
+
+// loadSavedTraces returns one-shot saved tokens per trace that actually saved
+// something, using the same span math as the dashboard trace summary.
+func (s *Server) loadSavedTraces(project string) []savedTrace {
+	rows, err := s.ST.DB.Query(`SELECT trace_id, COALESCE(session,''), COALESCE(started_ns,0), COALESCE(ended_ns,0)
+		FROM traces WHERE (?='' OR project=?)`, project, project)
+	if err != nil {
+		return nil
+	}
+	type info struct {
+		session string
+		ns      int64
+	}
+	byID := map[string]info{}
+	for rows.Next() {
+		var id, sess string
+		var st, en int64
+		if rows.Scan(&id, &sess, &st, &en) != nil {
+			continue
+		}
+		if en <= 0 {
+			en = st
+		}
+		byID[id] = info{session: sess, ns: en}
+	}
+	rows.Close()
+	if len(byID) == 0 {
+		return nil
+	}
+	spRows, err := s.ST.DB.Query(`SELECT sp.trace_id, sp.name, COALESCE(sp.attrs,'{}')
+		FROM trace_spans sp JOIN traces t ON t.trace_id=sp.trace_id
+		WHERE sp.name IN ('filter.run','hook.after') AND (?='' OR t.project=?)`, project, project)
+	if err != nil {
+		return nil
+	}
+	defer spRows.Close()
+	savedBytes := map[string]int{}
+	for spRows.Next() {
+		var tid, name, attrsRaw string
+		if spRows.Scan(&tid, &name, &attrsRaw) != nil {
+			continue
+		}
+		if _, ok := byID[tid]; !ok {
+			continue
+		}
+		var attrs map[string]any
+		_ = json.Unmarshal([]byte(attrsRaw), &attrs)
+		switch name {
+		case "filter.run":
+			savedBytes[tid] += attrInt(attrs, "raw_bytes") - attrInt(attrs, "output_bytes")
+		case "hook.after":
+			savedBytes[tid] += attrInt(attrs, "input_bytes") - attrInt(attrs, "returned_bytes")
+		}
+	}
+	out := make([]savedTrace, 0, len(savedBytes))
+	for tid, sb := range savedBytes {
+		tok := int64(sb / 4)
+		if tok <= 0 {
+			continue
+		}
+		inf := byID[tid]
+		out = append(out, savedTrace{session: inf.session, endMs: inf.ns / 1_000_000, tokens: tok})
+	}
+	return out
+}
+
+// opencodeRequestTimes returns sorted assistant-request timestamps (unix ms)
+// per session, read-only, for the requested sessions only.
+func opencodeRequestTimes(sessions []string) (map[string][]int64, int) {
+	path := opencodeDBPath()
+	if _, err := os.Stat(path); err != nil || len(sessions) == 0 {
+		return nil, 0
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(2000)")
+	if err != nil {
+		return nil, 0
+	}
+	defer db.Close()
+	out := map[string][]int64{}
+	total := 0
+	const chunk = 40
+	for start := 0; start < len(sessions); start += chunk {
+		end := start + chunk
+		if end > len(sessions) {
+			end = len(sessions)
+		}
+		part := sessions[start:end]
+		ph := make([]string, len(part))
+		args := make([]any, len(part))
+		for i, sid := range part {
+			ph[i] = "?"
+			args[i] = sid
+		}
+		q := `SELECT session_id, time_created FROM session_message
+			WHERE type='assistant' AND session_id IN (` + strings.Join(ph, ",") + `)`
+		rows, err := db.Query(q, args...)
+		if err != nil {
+			continue
+		}
+		for rows.Next() {
+			var sid string
+			var ts int64
+			if rows.Scan(&sid, &ts) != nil || ts <= 0 {
+				continue
+			}
+			// OpenCode stores milliseconds; guard against seconds.
+			if ts < 1_000_000_000_000 {
+				ts *= 1000
+			}
+			out[sid] = append(out[sid], ts)
+			total++
+		}
+		rows.Close()
+	}
+	for sid := range out {
+		sort.Slice(out[sid], func(i, j int) bool { return out[sid][i] < out[sid][j] })
+	}
+	return out, total
+}
+
+// claudeRequestTimes parses Claude Code transcript JSONL files for the given
+// session ids. Multiple assistant lines can belong to one API response (one per
+// content block), so entries are deduplicated by request id / message id /
+// timestamp.
+func claudeRequestTimes(sessions []string) (map[string][]int64, int) {
+	dir := claudeProjectsDir()
+	if _, err := os.Stat(dir); err != nil || len(sessions) == 0 {
+		return nil, 0
+	}
+	out := map[string][]int64{}
+	total := 0
+	for _, sid := range sessions {
+		matches, _ := filepath.Glob(filepath.Join(dir, "*", sid+".jsonl"))
+		if len(matches) == 0 {
+			continue
+		}
+		seen := map[string]bool{}
+		var times []int64
+		for _, file := range matches {
+			f, err := os.Open(file)
+			if err != nil {
+				continue
+			}
+			sc := bufio.NewScanner(f)
+			sc.Buffer(make([]byte, 64*1024), 8*1024*1024)
+			for sc.Scan() {
+				line := sc.Bytes()
+				var rec struct {
+					Type      string `json:"type"`
+					Timestamp string `json:"timestamp"`
+					RequestID string `json:"requestId"`
+					Message   struct {
+						ID string `json:"id"`
+					} `json:"message"`
+				}
+				if json.Unmarshal(line, &rec) != nil || rec.Type != "assistant" || rec.Timestamp == "" {
+					continue
+				}
+				key := rec.RequestID
+				if key == "" {
+					key = rec.Message.ID
+				}
+				if key == "" {
+					key = rec.Timestamp
+				}
+				if seen[key] {
+					continue
+				}
+				ts, err := time.Parse(time.RFC3339Nano, rec.Timestamp)
+				if err != nil {
+					continue
+				}
+				seen[key] = true
+				times = append(times, ts.UnixMilli())
+				total++
+			}
+			f.Close()
+		}
+		if len(times) > 0 {
+			sort.Slice(times, func(i, j int) bool { return times[i] < times[j] })
+			out[sid] = times
+		}
+	}
+	return out, total
+}
+
+func (s *Server) cumulativeForProject(project string) cumulativeStats {
+	res := cumulativeStats{
+		Source: "opencode.db + claude transcripts",
+		Note: "估算累计节省 = 每条被压缩输出的一次性节省 × 该会话其后仍在发送上下文的 LLM 请求数；" +
+			"未匹配到请求记录的会话按 1 倍计，不计压缩/截断后的上下文丢失。",
+	}
+	traces := s.loadSavedTraces(project)
+	if len(traces) == 0 {
+		return res
+	}
+	sessSet := map[string]bool{}
+	for _, tr := range traces {
+		res.OneShotTokens += tr.tokens
+		if tr.session != "" {
+			sessSet[tr.session] = true
+		}
+	}
+	sessions := make([]string, 0, len(sessSet))
+	for sid := range sessSet {
+		sessions = append(sessions, sid)
+	}
+	sort.Strings(sessions)
+	res.TotalSessions = len(sessions)
+
+	ocTimes, ocN := opencodeRequestTimes(sessions)
+	clTimes, clN := claudeRequestTimes(sessions)
+	times := map[string][]int64{}
+	for sid, ts := range ocTimes {
+		times[sid] = ts
+	}
+	for sid, ts := range clTimes {
+		if _, ok := times[sid]; !ok {
+			times[sid] = ts
+		}
+	}
+	res.RequestsAnalyzed = ocN + clN
+	for _, sid := range sessions {
+		if _, ok := times[sid]; ok {
+			res.MatchedSessions++
+		}
+	}
+	for _, tr := range traces {
+		mult := int64(1)
+		if ts := times[tr.session]; len(ts) > 0 {
+			// First assistant request strictly after the tool call finishes is
+			// the first one that consumes the compressed output.
+			i := sort.Search(len(ts), func(i int) bool { return ts[i] > tr.endMs })
+			rem := int64(len(ts) - i)
+			if rem > 1 {
+				mult = rem
+			}
+		}
+		res.EstimatedTotalTokens += tr.tokens * mult
+	}
+	res.Available = res.MatchedSessions > 0
+	if res.OneShotTokens > 0 {
+		res.AverageMultiplier = round1(float64(res.EstimatedTotalTokens) / float64(res.OneShotTokens))
+	}
+	return res
+}

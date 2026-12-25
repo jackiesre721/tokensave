@@ -72,6 +72,8 @@
   .bar>i{display:block;height:100%;width:0;border-radius:99px;background:var(--blue);transition:width .7s cubic-bezier(.22,1,.36,1)}
   .bar-legend{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:var(--muted);font-size:11.5px;flex-wrap:wrap}
   .bar-legend b{color:var(--text-2);font-family:var(--mono);font-weight:500}
+  .cum-line{margin-top:8px;color:var(--muted);font-size:11.5px;line-height:1.5}
+  .cum-line b{color:var(--text-2);font-family:var(--mono);font-weight:500}
   .channels{margin-top:20px;display:flex;flex-direction:column;gap:10px}
   .more-btn{align-self:flex-start;margin-top:2px;padding:5px 11px;border-radius:8px;border:1px solid var(--border-soft);background:var(--surface);color:var(--muted);font:11.5px var(--sans);cursor:pointer;transition:border-color .15s,color .15s}
   .more-btn:hover{border-color:var(--border);color:var(--text)}
@@ -177,6 +179,7 @@
             <span>已减少 <b id="saved-bytes">—</b></span>
             <span>处理原始输出 <b id="raw-bytes">—</b></span>
           </div>
+          <div class="cum-line" id="cum-line" hidden></div>
         </div>
         <div class="channels" id="channels"></div>
       </article>
@@ -248,6 +251,16 @@
     $('bar').style.width = `${rate}%`;
     $('saved-bytes').textContent = bytes(s.savedBytes);
     $('raw-bytes').textContent = bytes(s.rawBytesProcessed);
+    const cumEl = $('cum-line');
+    if (cumEl) {
+      if (s.cumulative && s.cumulative.available) {
+        cumEl.hidden = false;
+        cumEl.innerHTML = `含多轮重发估算累计节省 <b>${fmt(s.estimatedCumulativeSavedTokens)}</b> tok（一次性节省 × 平均 ${Number(s.cumulativeMultiplier || 1).toFixed(1)}）`;
+      } else {
+        cumEl.hidden = true;
+        cumEl.textContent = '';
+      }
+    }
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
     const ch = $('channels');
     ch.innerHTML = '';

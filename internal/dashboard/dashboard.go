@@ -331,6 +331,10 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	for _, b := range breakdown[2:] {
 		totalSavedTokens += attrInt(b, "savedTokens")
 	}
+	// Multi-turn estimate: each compressed output is resent in every later
+	// LLM request of its session, so cumulative context savings are much larger
+	// than the one-shot tool-output delta shown in savedTokens.
+	cum := s.cumulativeForProject(project)
 	// Monitoring scope is global: every OpenCode project and every Claude Code
 	// session writes into the same local database.
 	projects := []string{}
@@ -361,14 +365,17 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 			"projectCount": len(projects),
 			"agents":       agents,
 		},
-		"generatedAt":       time.Now().UTC().Format(time.RFC3339),
-		"savedTokens":       totalSavedTokens,
-		"savedBytes":        savedBytes,
-		"savingRatePct":     round1(rate),
-		"filterSavedTokens": filterTok,
-		"hookSavedTokens":   hookTok,
-		"rawBytesProcessed": rawBytesProcessed,
-		"qualityScore":      qual,
+		"generatedAt":                    time.Now().UTC().Format(time.RFC3339),
+		"savedTokens":                    totalSavedTokens,
+		"estimatedCumulativeSavedTokens": cum.EstimatedTotalTokens,
+		"cumulativeMultiplier":           cum.AverageMultiplier,
+		"cumulative":                     cum,
+		"savedBytes":                     savedBytes,
+		"savingRatePct":                  round1(rate),
+		"filterSavedTokens":              filterTok,
+		"hookSavedTokens":                hookTok,
+		"rawBytesProcessed":              rawBytesProcessed,
+		"qualityScore":                   qual,
 		"qualityMin": func() int {
 			if qCount == 0 {
 				return -1
