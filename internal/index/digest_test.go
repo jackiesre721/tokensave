@@ -1,6 +1,7 @@
 package index
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -52,5 +53,53 @@ func TestDigestChunksSingleChunkClips(t *testing.T) {
 	got := DigestChunks([]Chunk{{Text: strings.Repeat("abcdefghij", 50)}}, 60)
 	if len(got) > 60 || !strings.HasSuffix(got, "…") {
 		t.Fatalf("single chunk clip failed: %d %q", len(got), got)
+	}
+}
+
+func TestCoverageDigestBeatsScoreAtSameBudget(t *testing.T) {
+	var lines []string
+	for i := 0; i < 160; i++ {
+		switch i % 4 {
+		case 0:
+			lines = append(lines, fmt.Sprintf("handler_%d: request failed code=%d timeout after %dms", i, 500+i, 20+i))
+		case 1:
+			lines = append(lines, fmt.Sprintf("const option_%d = configure_%d(default_%d)", i, i*7, i))
+		case 2:
+			lines = append(lines, fmt.Sprintf("level=info service_%d rows=%d latency_ms=%d", i, i*13, 10+i))
+		default:
+			lines = append(lines, fmt.Sprintf("module_%d::component_%d rendered element_%d", i, i, i*3))
+		}
+	}
+	text := strings.Join(lines, "\n")
+	var chunks []Chunk
+	for i := 0; i < len(lines); i += 30 {
+		hi := i + 30
+		if hi > len(lines) {
+			hi = len(lines)
+		}
+		chunks = append(chunks, Chunk{Ord: i / 30, Text: strings.Join(lines[i:hi], "\n"), Bytes: len(strings.Join(lines[i:hi], "\n"))})
+	}
+	budget := len(text) / 2
+	base := DigestChunks(chunks, budget)
+	cov := CoverageDigest(chunks, budget)
+	if cov == "" || len(cov) > budget {
+		t.Fatalf("coverage digest invalid: %d bytes budget %d", len(cov), budget)
+	}
+	if len(cov) > len(base)+1024 {
+		t.Fatalf("coverage digest too large: %d vs baseline %d", len(cov), len(base))
+	}
+	// Coverage selection should retain more distinct salient tokens.
+	count := func(s string) int {
+		seen := map[string]bool{}
+		for _, w := range strings.Fields(s) {
+			w = strings.Trim(w, ",()[]{};:")
+			if len(w) >= 5 {
+				seen[w] = true
+			}
+		}
+		return len(seen)
+	}
+	if count(cov) < count(base) {
+		t.Fatalf("coverage digest retains fewer distinct tokens: %d < %d", count(cov), count(base))
 	}
 }

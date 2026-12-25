@@ -213,7 +213,7 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	// script producing a mixed report/log), intent ranking cannot pick chunks;
 	// inject an extractive digest of all chunks instead of only chunk 0.
 	addDigest := func() bool {
-		if digest := index.DigestChunks(chunks, inlineBudget-180); digest != "" {
+		if digest := index.CoverageDigest(chunks, inlineBudget-180); digest != "" {
 			fmt.Fprintf(&b, "[tokensave] digest (representative lines from every chunk; use ts_search for exact context)\n%s\n", digest)
 			return true
 		}
