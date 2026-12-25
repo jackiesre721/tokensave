@@ -40,7 +40,7 @@
       <div class="sub" id="saved-sub">—</div>
     </div>
     <div class="card">
-      <div class="label">输出质量（信息保留）</div>
+      <div class="label">输出质量（文本信息保留）</div>
       <div class="value cyan" id="quality">—</div>
       <div class="sub" id="quality-sub">—</div>
     </div>
@@ -66,7 +66,7 @@
       if (s.qualityEvaluatedTraces > 0) {
         q.innerHTML = `${s.qualityScore}<small>%</small>`;
         q.className = 'value ' + (s.qualityScore >= 85 && !s.qualityCriticalLost ? 'cyan' : s.qualityScore >= 60 ? 'amber' : 'red');
-        $('quality-sub').innerHTML = `平均信息保留率 · 最低 <b>${s.qualityMin}%</b> · 丢失关键行 <b>${fmt(s.qualityCriticalLost)}</b> · 已评估 <b>${fmt(s.qualityEvaluatedTraces)}</b> 条 trace`;
+        $('quality-sub').innerHTML = `平均文本信息保留率 · 关键行丢失 <b>${fmt(s.qualityCriticalLost)}</b> · 已评估 <b>${fmt(s.qualityEvaluatedTraces)}</b> 条 trace`;
       } else {
         q.textContent = '—'; q.className = 'value cyan';
         $('quality-sub').textContent = '暂无输出质量 trace 数据';
