@@ -115,7 +115,34 @@ func DigestChunks(chunks []Chunk, budgetBytes int) string {
 		return ""
 	}
 	if len(chunks) == 1 {
-		return digestClip(chunks[0].Text, budgetBytes)
+		if len(chunks[0].Text) <= budgetBytes {
+			return chunks[0].Text
+		}
+		// Split a single large chunk into virtual sub-chunks so the digest
+		// can sample representative lines spread across the whole output
+		// instead of only keeping its head.
+		text := chunks[0].Text
+		parts := 4
+		if len(text) < budgetBytes*3 {
+			parts = 2
+		}
+		sub := make([]Chunk, 0, parts)
+		lines := strings.Split(text, "\n")
+		per := (len(lines) + parts - 1) / parts
+		for i := 0; i < parts; i++ {
+			lo, hi := i*per, (i+1)*per
+			if lo >= len(lines) {
+				break
+			}
+			if hi > len(lines) {
+				hi = len(lines)
+			}
+			sub = append(sub, Chunk{Ord: i, Text: strings.Join(lines[lo:hi], "\n")})
+		}
+		if len(sub) <= 1 {
+			return digestClip(text, budgetBytes)
+		}
+		chunks = sub
 	}
 
 	// Count line templates across the whole output.
@@ -130,9 +157,28 @@ func DigestChunks(chunks []Chunk, budgetBytes int) string {
 		}
 	}
 
+	// How many lines sharing one template to keep: enough samples to show
+	// variation (log levels, ids, durations) without repeating the template
+	// to death.
+	maxSkelKeep := budgetBytes / (DigestLineMax + 1) * 2
+	if maxSkelKeep < 3 {
+		maxSkelKeep = 3
+	}
+	if maxSkelKeep > 16 {
+		maxSkelKeep = 16
+	}
+	skelStep := map[string]int{}
+	skelOcc := map[string]int{}
+	for sk, n := range freq {
+		if n > maxSkelKeep {
+			skelStep[sk] = (n + maxSkelKeep - 1) / maxSkelKeep
+		} else {
+			skelStep[sk] = 1
+		}
+	}
+
 	all := make([][]digestCandidate, len(chunks))
 	seenLine := map[string]bool{}
-	seenSkel := map[string]bool{}
 	for ci, c := range chunks {
 		first := true
 		seq := 0
@@ -148,15 +194,16 @@ func DigestChunks(chunks []Chunk, budgetBytes int) string {
 			if len(t) < 2 || t == "}" || t == "{" || t == ");" {
 				continue
 			}
-			// Keep the first occurrence of a repeated template; drop the rest.
-			if freq[sk] > 1 && seenSkel[sk] {
+			// Sample repeated templates evenly across the whole output.
+			occ := skelOcc[sk]
+			skelOcc[sk]++
+			if skelStep[sk] > 1 && occ%skelStep[sk] != 0 {
 				continue
 			}
 			if seenLine[t] {
 				continue
 			}
 			seenLine[t] = true
-			seenSkel[sk] = true
 			line := digestClip(t, DigestLineMax)
 			if line == "" {
 				continue

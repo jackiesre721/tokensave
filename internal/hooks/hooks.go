@@ -192,25 +192,48 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	}
 	chunks, _ := index.SourceChunks(st, src.SourceID)
 	sid := fmt.Sprintf("s%d", src.SourceID)
+	// Scale the inline budget with the input so mid-sized outputs (4-8 KB,
+	// typical of git/log/test commands during normal development) still get
+	// compressed instead of passing through untouched because the default
+	// budget is larger than the original.
+	inlineBudget := PostInlineBudget
+	if target := len(text) * 2 / 5; target < inlineBudget {
+		inlineBudget = target
+	}
+	if inlineBudget < 1000 {
+		inlineBudget = 1000
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "[tokensave] output indexed as source %s · %d bytes · %d chunks\n", sid, src.Bytes, src.Chunks)
 	// If the command text has no keyword overlap with the output (e.g. a
 	// script producing a mixed report/log), intent ranking cannot pick chunks;
 	// inject an extractive digest of all chunks instead of only chunk 0.
-	digestUsed := false
-	if !index.HasIntentMatch(chunks, intent) && len(chunks) > 1 {
-		if digest := index.DigestChunks(chunks, PostInlineBudget-180); digest != "" {
-			digestUsed = true
+	addDigest := func() bool {
+		if digest := index.DigestChunks(chunks, inlineBudget-180); digest != "" {
 			fmt.Fprintf(&b, "[tokensave] digest (representative lines from every chunk; use ts_search for exact context)\n%s\n", digest)
+			return true
 		}
+		return false
+	}
+	// Chunks are ~4 KB each, so intent-picked whole chunks cannot shrink a
+	// mid-sized output; use the extractive digest whenever the scaled budget
+	// is below the default inline budget.
+	digestUsed := false
+	if inlineBudget < PostInlineBudget || len(chunks) == 1 || !index.HasIntentMatch(chunks, intent) {
+		digestUsed = addDigest()
 	}
 	if !digestUsed {
-		selected := index.PickByIntent(chunks, intent, PostInlineBudget)
+		selected := index.PickByIntent(chunks, intent, inlineBudget)
+		emitted := 0
 		for _, c := range selected {
-			if b.Len()+len(c.Text) > PostInlineBudget+800 {
-				break
+			if b.Len()+len(c.Text) > inlineBudget+400 {
+				continue
 			}
 			fmt.Fprintf(&b, "--- chunk %d ---\n%s\n", c.Ord, c.Text)
+			emitted++
+		}
+		if emitted == 0 {
+			digestUsed = addDigest()
 		}
 	}
 	fmt.Fprintf(&b, "more: ts_search({queries:[intent], source:%q})", sid)

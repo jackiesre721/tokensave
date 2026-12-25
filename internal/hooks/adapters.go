@@ -96,7 +96,7 @@ func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 	if event == "" {
 		event = in.Event
 	}
-	root := absRoot(in.Directory)
+	root := absRoot(firstNonEmpty(in.Directory, inferRoot(in.Args)))
 	callID := in.CallID
 	if callID == "" {
 		callID = in.ID
@@ -125,6 +125,47 @@ func OpenCodeHook(st *store.Store, event string, raw []byte) string {
 		return `{"action":"allow"}`
 	}
 	return string(b)
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// inferRoot recovers the working directory from tool arguments when the host
+// plugin does not provide one (OpenCode v2 setup context has no directory).
+func inferRoot(args map[string]any) string {
+	for _, k := range []string{"workdir", "cwd", "directory", "path", "filePath", "file_path"} {
+		if v, ok := args[k].(string); ok && strings.HasPrefix(v, "/") {
+			if fi, err := os.Stat(v); err == nil {
+				if fi.IsDir() {
+					return v
+				}
+				return filepath.Dir(v)
+			}
+		}
+	}
+	if cmd, ok := args["command"].(string); ok {
+		fields := strings.Fields(cmd)
+		for i := 0; i+1 < len(fields); i++ {
+			if fields[i] == "cd" && strings.HasPrefix(fields[i+1], "/") {
+				if fi, err := os.Stat(fields[i+1]); err == nil && fi.IsDir() {
+					return fields[i+1]
+				}
+			}
+			if strings.HasPrefix(fields[i], "cd=") || strings.HasPrefix(fields[i], "workdir=") {
+				dir := strings.Trim(fields[i][strings.Index(fields[i], "=")+1:], `"'`)
+				if strings.HasPrefix(dir, "/") {
+					return dir
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // ClaudeHook handles the stdin JSON of `tokensave hook claude <event>` and
