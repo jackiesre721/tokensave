@@ -180,14 +180,14 @@
           <div class="big-line">
             <div class="big" id="saved">—</div>
             <div class="side-stats">
-              <div class="rate-box"><small>单次压缩率</small><b id="saved-rate">—</b></div>
+              <div class="rate-box"><small>工具输出压缩率</small><b id="saved-rate">—</b></div>
               <div class="rate-box" id="cost-box" hidden><small>节省成本</small><b id="saved-cost" class="cost">—</b></div>
             </div>
           </div>
           <div class="active-wrap" id="active-wrap" hidden>
             <div class="active-bar"><i id="active-fill"></i></div>
             <div class="active-legend">
-              <span>节省 <b id="active-saved">—</b><em id="active-pct">—</em></span>
+              <span>累计节省 <b id="active-saved">—</b><em id="active-pct">—</em></span>
               <span>开启后总 Token <b id="active-total">—</b></span>
             </div>
             <div class="active-meta">
@@ -260,27 +260,33 @@
   }
 
   function render(s) {
-    // Savings card: headline is the cumulative multi-turn estimate when request
-    // history is available; one-shot tool-output savings shown underneath.
+    // ---- Metric vocabulary (single source of truth) ----
+    // headline     : estimatedCumulativeSavedTokens (multi-turn, fallback one-shot)
+    // compression  : savingRatePct = one-shot saved bytes / processed raw bytes
+    // 节省占比      : cumulativeSavedPct = cumulative saved / activeContextTokens
+    // 开启后总Token : activeContextTokens (requests after tokensave activation)
+    // 会话总Token   : totalTokens (whole session, including before activation)
+    // 节省成本      : estimatedSavedCostUsd = cumulative saved * activeCost / activeContext
     const cumAvail = !!(s.cumulative && s.cumulative.available);
-    const headline = cumAvail ? Number(s.estimatedCumulativeSavedTokens || 0) : Number(s.savedTokens || 0);
+    const savedCum = Number(s.estimatedCumulativeSavedTokens || 0);
+    const savedOne = Number(s.savedTokens || 0);
+    const headline = cumAvail ? savedCum : savedOne;
     const headlineText = fmt(headline);
     $('saved').classList.toggle('long', headlineText.length >= 9);
     $('saved').innerHTML = `${headlineText}<small>tokens</small>`;
-    const rate = Math.max(0, Math.min(100, Number(s.savingRatePct || 0)));
-    $('saved-rate').textContent = `${rate.toFixed(1)}%`;
+
+    const compression = Math.max(0, Math.min(100, Number(s.savingRatePct || 0)));
+    $('saved-rate').textContent = `${compression.toFixed(1)}%`;
+
+    const totalTok = Number(s.totalTokens || 0);
+    const activeTok = Number(s.activeContextTokens || 0);
     const activeWrap = $('active-wrap');
     if (activeWrap) {
-      const totalTok = Number(s.totalTokens || 0);
-      const activeTok = Number(s.activeContextTokens || 0);
       if (cumAvail && activeTok > 0) {
         activeWrap.hidden = false;
-        const ratePct = Math.max(0, Math.min(100, Number(s.savingRatePct || 0)));
         const pct = Math.max(0, Math.min(100, Number(s.cumulativeSavedPct || 0)));
-        // Bar shows compression effectiveness; percentage label shows how much
-        // of the post-activation context was saved.
-        $('active-fill').style.width = `${ratePct}%`;
-        $('active-saved').textContent = fmt(s.estimatedCumulativeSavedTokens);
+        $('active-fill').style.width = `${pct}%`;
+        $('active-saved').textContent = fmt(savedCum);
         $('active-pct').textContent = `${pct.toFixed(1)}%`;
         $('active-total').textContent = fmt(activeTok);
         let sinceTxt = '';
@@ -293,56 +299,43 @@
         }
         $('active-since').textContent = sinceTxt;
         $('active-since').hidden = !sinceTxt;
-        const sessEl = $('active-session-total');
-        if (sessEl) {
-          sessEl.textContent = fmt(totalTok);
-          sessEl.parentElement.hidden = totalTok <= 0;
-        }
-        const costWrap = $('active-cost-wrap');
-        if (costWrap) {
-          const activeCost = Number(s.activeCostUsd || 0);
-          if (activeCost > 0) {
-            costWrap.hidden = false;
-            $('active-cost').textContent = `$${activeCost.toFixed(2)}`;
-          } else {
-            costWrap.hidden = true;
-          }
-        }
+        $('active-session-total').textContent = fmt(totalTok);
+        $('active-session-total').parentElement.hidden = totalTok <= 0;
+        const activeCost = Number(s.activeCostUsd || 0);
+        $('active-cost-wrap').hidden = activeCost <= 0;
+        if (activeCost > 0) $('active-cost').textContent = `$${activeCost.toFixed(2)}`;
       } else if (totalTok > 0) {
         activeWrap.hidden = false;
         $('active-fill').style.width = '0%';
-        $('active-saved').textContent = fmt(s.savedTokens);
+        $('active-saved').textContent = fmt(savedOne);
         $('active-pct').textContent = '';
-        $('active-total').textContent = '—';
+        $('active-total').textContent = fmt(activeTok || totalTok);
         $('active-since').hidden = true;
         $('active-session-total').textContent = fmt(totalTok);
-        if ($('active-cost-wrap')) $('active-cost-wrap').hidden = true;
+        $('active-session-total').parentElement.hidden = false;
+        $('active-cost-wrap').hidden = true;
       } else {
         activeWrap.hidden = true;
       }
     }
+
     const costBox = $('cost-box');
     if (costBox) {
-      const savedUsd = Number(s.estimatedSavedCostUsd || 0);
       const activeCtx = Number(s.activeContextTokens || 0);
       const activeCost = Number(s.activeCostUsd || 0);
-      // Effective price per million context tokens; near-zero means the models
-      // in the active window are free, so show saved tokens rather than $0.00.
+      const savedUsd = Number(s.estimatedSavedCostUsd || 0);
       const pricePerM = activeCtx > 0 ? activeCost / activeCtx * 1e6 : 0;
       if (savedUsd > 0 && pricePerM >= 0.01) {
         costBox.hidden = false;
         costBox.querySelector('small').textContent = '节省成本';
         $('saved-cost').textContent = `$${savedUsd.toFixed(2)}`;
-        costBox.title = `开启后累计估算节省 · 开启后成本 $${activeCost.toFixed(2)}`;
+        costBox.title = `按开启后实际单价折算 · 开启后成本 $${activeCost.toFixed(2)}`;
       } else {
-        // Zero unit price (free model): show the saved token count instead.
-        costBox.hidden = false;
-        costBox.querySelector('small').textContent = '节省 Token';
-        $('saved-cost').textContent = fmt(cumAvail ? s.estimatedCumulativeSavedTokens : s.savedTokens);
-        $('saved-cost').style.color = 'var(--blue)';
-        costBox.title = '开启后模型单价为 0，展示累计节省 Token';
+        // Free/near-zero model price: the headline is already the token count.
+        costBox.hidden = true;
       }
     }
+
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];
     const valOf = st => cumAvail ? Number(st.cumulativeSavedTokens || 0) : Number(st.savedTokens || 0);
     const active = bd.filter(x => (Number(x.events) || 0) > 0 || (Number(x.rawBytes) || 0) > 0);

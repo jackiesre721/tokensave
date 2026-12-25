@@ -379,7 +379,6 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		"totalTokens":                    cum.TotalTokens,
 		"totalContextTokens":             cum.ContextTokens,
 		"activeContextTokens":            cum.ActiveContextTokens,
-		"addedContextTokens":             cum.AddedContextTokens,
 		"activeSince":                    cum.ActiveSince,
 		"cumulativeSavedPct":             cum.CumulativeSavedPct,
 		"sessionCostUsd":                 cum.SessionCostUSD,

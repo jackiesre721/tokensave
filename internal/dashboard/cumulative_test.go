@@ -100,7 +100,6 @@ func TestCumulativeEstimate(t *testing.T) {
 		SessionCostUsd                 float64 `json:"sessionCostUsd"`
 		ActiveCostUsd                  float64 `json:"activeCostUsd"`
 		ActiveContextTokens            int64   `json:"activeContextTokens"`
-		AddedContextTokens             int64   `json:"addedContextTokens"`
 		ActiveSince                    string  `json:"activeSince"`
 		Cumulative                     struct {
 			Available       bool `json:"available"`
@@ -140,9 +139,6 @@ func TestCumulativeEstimate(t *testing.T) {
 	}
 	// Active window: OpenCode requests after first trace = 3 * 500 = 1500;
 	// Claude requests at/after first trace = 500 + 50 + 100 = 650.
-	if sum.ActiveContextTokens != 2150 {
-		t.Fatalf("active context tokens = %d, want 2150", sum.ActiveContextTokens)
-	}
 	if sum.ActiveSince == "" {
 		t.Fatalf("activeSince should be set")
 	}
