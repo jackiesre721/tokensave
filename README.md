@@ -155,6 +155,7 @@ python3 evals/quality_eval.py --fresh   # 报告写入 evals/reports/quality_eva
 - **正数 = 省下的 token**：`filter.run`（过滤原始输出）、`hook.after`（大输出/摘要替换）、`hook.before` 拒绝大文件读取
 - **负数 = 增大的 token**：任何一步 `returned > input` 直接显示红色负值，不会被 clamp 成 0
 - **每一步** 都有 `raw_bytes / output_bytes / input_bytes / returned_bytes`、机制、耗时、原始 attrs JSON 和完整 trace JSON（开发者可导出数据继续优化项目）
+- **输出质量**也会随 trace 记录（`quality_score`、`quality_salient_pct`、`quality_critical_lost`）：确定性信息保留启发式——从原始输出提取显著 token/数字与关键行（error/fail/panic/denied/timeout/warn），检查压缩后的文本还保留多少；trace 列表显示质量百分比，丢失关键行会亮红，OTLP attrs 同步导出。它衡量的是“压缩有没有丢信息”，不是模型最终回答是否正确；模型回答正确率仍由 `evals/quality_eval.py` 度量
 
 启动页面（只绑定本机回环地址）：
 

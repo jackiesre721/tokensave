@@ -13,6 +13,7 @@ import (
 
 	"tokensave/internal/app"
 	"tokensave/internal/index"
+	"tokensave/internal/quality"
 	"tokensave/internal/shell"
 	"tokensave/internal/store"
 	"tokensave/internal/traces"
@@ -232,11 +233,20 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	if returned < len(text) {
 		saved = len(text) - returned
 	}
+	delivered := text
+	if action == "replace" {
+		delivered = out
+	}
+	q := quality.Check(text, delivered)
+	attrs := map[string]any{
+		"action": action, "tool": hc.Tool, "source_id": sid, "input_bytes": len(text), "returned_bytes": returned,
+		"saved_bytes": saved, "saved_tokens": saved / 4, "digest": digestUsed, "indexed_bytes": src.Bytes, "chunks": src.Chunks,
+	}
+	for k, v := range q.Attrs() {
+		attrs[k] = v
+	}
 	traces.Record(st, traces.Meta{TraceID: tid, Session: hc.Session, Project: hc.Project, Agent: agentOf(hc), Tool: hc.Tool, CallID: hc.CallID, MessageID: hc.MessageID},
-		traces.Span{Name: "hook.after", StartNs: analyzeStart, EndNs: time.Now().UnixNano(), Attrs: map[string]any{
-			"action": action, "tool": hc.Tool, "source_id": sid, "input_bytes": len(text), "returned_bytes": returned,
-			"saved_bytes": saved, "saved_tokens": saved / 4, "digest": digestUsed, "indexed_bytes": src.Bytes, "chunks": src.Chunks,
-		}})
+		traces.Span{Name: "hook.after", StartNs: analyzeStart, EndNs: time.Now().UnixNano(), Attrs: attrs})
 	return res
 }
 

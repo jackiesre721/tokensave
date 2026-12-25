@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"tokensave/internal/filter"
+	"tokensave/internal/quality"
 	"tokensave/internal/store"
 	"tokensave/internal/traces"
 )
@@ -170,12 +171,17 @@ func Run(st *store.Store, cmd string, opts Options) Result {
 		if saved < 0 {
 			saved = 0
 		}
+		q := quality.Check(raw, out)
+		attrs := map[string]any{
+			"command": cmd, "filter": used, "raw_bytes": rawBytes, "output_bytes": len(out),
+			"saved_bytes": saved, "saved_tokens": saved / 4, "exit_code": code, "exec_ms": ms,
+			"recall_hash": hash, "truncated": truncated,
+		}
+		for k, v := range q.Attrs() {
+			attrs[k] = v
+		}
 		traces.Record(st, traces.Meta{TraceID: opts.TraceID, Project: opts.Project, Agent: opts.Agent, Tool: "shell"},
-			traces.Span{Name: "filter.run", StartNs: start.UnixNano(), EndNs: time.Now().UnixNano(), Attrs: map[string]any{
-				"command": cmd, "filter": used, "raw_bytes": rawBytes, "output_bytes": len(out),
-				"saved_bytes": saved, "saved_tokens": saved / 4, "exit_code": code, "exec_ms": ms,
-				"recall_hash": hash, "truncated": truncated,
-			}})
+			traces.Span{Name: "filter.run", StartNs: start.UnixNano(), EndNs: time.Now().UnixNano(), Attrs: attrs})
 	}
 	if st != nil && !opts.NoHistory {
 		saved := rawBytes - len(out)

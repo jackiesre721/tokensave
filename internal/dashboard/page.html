@@ -19,7 +19,7 @@
   .pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:99px;padding:3px 9px;font:11px var(--mono);color:var(--muted)}.pill.on{color:var(--amber);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}.pill i{width:6px;height:6px;border-radius:50%;background:var(--dim)}.pill.on i{background:var(--amber)}
   main{max-width:1400px;margin:0 auto;padding:20px 24px 50px}
   #err{margin-bottom:12px;padding:10px 13px;border-radius:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);color:#fecaca;font:12px var(--mono);white-space:pre-wrap}
-  .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
   .kpi{background:linear-gradient(180deg,rgba(20,31,42,.94),rgba(14,23,32,.94));border:1px solid var(--border);border-radius:14px;padding:14px 15px;min-height:104px}
   .kpi .label{color:var(--dim);font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;margin-bottom:7px}
   .kpi .value{font:650 25px/1.1 var(--mono);letter-spacing:-.5px}.kpi .value.green{color:var(--green)}.kpi .value.red{color:var(--red)}.kpi .value.cyan{color:var(--cyan)}.kpi .value.amber{color:var(--amber)}
@@ -100,6 +100,11 @@
       <div class="sub" id="kpi-all-sub">—</div>
     </div>
     <div class="kpi">
+      <div class="label">输出质量（信息保留）</div>
+      <div class="value green" id="kpi-quality">—</div>
+      <div class="sub" id="kpi-quality-sub">按 key token / 关键行保留估算</div>
+    </div>
+    <div class="kpi">
       <div class="label">Traced 工具调用</div>
       <div class="value" id="kpi-traces">—</div>
       <div class="sub" id="kpi-traces-sub">—</div>
@@ -130,7 +135,7 @@
       <table>
         <thead><tr>
           <th>time</th><th>tool</th><th class="num">raw → final</th><th class="num">节省 tokens</th>
-          <th>在哪里节省</th><th class="num">steps</th><th>status</th>
+          <th>在哪里节省</th><th class="num">质量</th><th class="num">steps</th><th>status</th>
         </tr></thead>
         <tbody id="traces-body"></tbody>
       </table>
@@ -208,6 +213,23 @@
     netEl.textContent = signedTok(net).replace(' tok','');
     netEl.className = 'value ' + (net > 0 ? 'green' : net < 0 ? 'red' : '');
     $('kpi-net-sub').textContent = `${fmt(saves)} 条有节省 · ${fmt(incs)} 条有增大 · 最近 ${fmt(allTraces.length)} 条 trace`;
+    let qSum = 0, qCount = 0, qMin = 100, lost = 0;
+    for (const t of allTraces) {
+      if (typeof t.qualityScore === 'number' && t.qualityScore >= 0) {
+        qSum += t.qualityScore; qCount++; qMin = Math.min(qMin, t.qualityScore);
+        lost += t.qualityCriticalLost || 0;
+      }
+    }
+    const qEl = $('kpi-quality');
+    if (qCount) {
+      const avg = Math.round(qSum / qCount);
+      qEl.textContent = avg + '%';
+      qEl.className = 'value ' + (avg >= 85 && !lost ? 'green' : avg >= 60 ? 'amber' : 'red');
+      $('kpi-quality-sub').textContent = `最低 ${qMin}% · 丢失关键行 ${lost} 条 (${qCount} 条可评估)`;
+    } else {
+      qEl.textContent = '—'; qEl.className = 'value';
+      $('kpi-quality-sub').textContent = '暂无带质量数据的 trace';
+    }
     const incEl = $('kpi-inc');
     incEl.textContent = incs ? `+${fmt(incTok)}` : '0';
     incEl.className = 'value ' + (incs ? 'red' : 'green');
@@ -224,7 +246,7 @@
     $('csv-link').href = '/api/traces.csv?' + qs();
     if (!rows.length) {
       const td = el('td', 'empty', allTraces.length ? '当前筛选条件下没有 trace。' : '暂无 trace。重启 OpenCode / Claude Code 后，新的工具调用会逐条记录 before → filter → after。历史过滤/索引仍计入上方“全时段节省”。');
-      td.colSpan = 7;
+      td.colSpan = 8;
       const tr = el('tr'); tr.appendChild(td); body.appendChild(tr); return;
     }
     for (const t of rows) {
@@ -239,6 +261,13 @@
       const mech = el('td', 'mono', t.mechanism || '—');
       mech.title = t.mechanism || '';
       tr.appendChild(mech);
+      const qtd = el('td', 'num');
+      if (typeof t.qualityScore === 'number' && t.qualityScore >= 0) {
+        const qb = el('span', 'badge ' + ((t.qualityCriticalLost || 0) > 0 || t.qualityScore < 60 ? 'inc' : t.qualityScore >= 85 ? 'ok' : ''), `${t.qualityScore}%` + ((t.qualityCriticalLost || 0) > 0 ? ` ⚠${t.qualityCriticalLost}` : ''));
+        qb.title = `信息保留评分（启发式）· salient ${t.qualitySalientPct || 0}% · lost critical lines ${t.qualityCriticalLost || 0}`;
+        qtd.appendChild(qb);
+      } else qtd.textContent = '—';
+      tr.appendChild(qtd);
       tr.appendChild(el('td', 'num', String(t.spanCount || 0)));
       const std = el('td');
       const b = el('span', 'badge ' + (t.status === 'denied' ? 'denied' : t.status === 'error' ? 'err' : 'ok'), t.status || 'ok');
@@ -288,6 +317,9 @@
     line.appendChild(el('span', 'badge ' + (trace.status === 'denied' ? 'denied' : trace.status === 'error' ? 'err' : 'ok'), trace.status || 'ok'));
     if ((trace.savedTokens || 0) < 0) line.appendChild(el('span', 'badge inc', '上下文增大'));
     line.appendChild(el('span', 'meta', `${fmtB(trace.rawBytes || 0)} → ${fmtB(trace.outputBytes || 0)} · ${trace.durationMs || 0} ms`));
+    if (typeof trace.qualityScore === 'number' && trace.qualityScore >= 0) {
+      line.appendChild(el('span', 'badge ' + ((trace.qualityCriticalLost || 0) > 0 || trace.qualityScore < 60 ? 'inc' : trace.qualityScore >= 85 ? 'ok' : ''), `输出质量 ${trace.qualityScore}% · 关键行丢失 ${trace.qualityCriticalLost || 0}`));
+    }
     root.appendChild(line);
     const meta = el('div', 'meta', `trace ${trace.traceId}\ntool ${trace.tool || '—'} · agent ${trace.agent || '—'} · project ${trace.project || '—'} · session ${trace.session || '—'}\ncall ${trace.callId || '—'} · message ${trace.messageId || '—'} · ${trace.mechanism || '—'}`);
     meta.style.whiteSpace = 'pre-wrap'; root.appendChild(meta);
@@ -301,7 +333,7 @@
       box.appendChild(head);
       const attrs = sp.attrs || {};
       const bits = [];
-      for (const k of ['filter','action','source_id','digest','command','raw_bytes','output_bytes','input_bytes','returned_bytes','denied_bytes','saved_tokens','exit_code','recall_hash','path']) {
+      for (const k of ['filter','action','source_id','digest','command','raw_bytes','output_bytes','input_bytes','returned_bytes','denied_bytes','saved_tokens','exit_code','recall_hash','path','quality_score','quality_salient_pct','quality_critical_lost']) {
         if (attrs[k] !== undefined && attrs[k] !== '' && attrs[k] !== null) bits.push(`${k}=${attrs[k]}`);
       }
       if (bits.length) box.appendChild(el('div', 'step-attrs', bits.join('  ')));

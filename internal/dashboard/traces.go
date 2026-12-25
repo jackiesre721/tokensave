@@ -41,17 +41,20 @@ type traceSpanItem struct {
 
 type traceSummary struct {
 	traceMeta
-	StartedAt   string          `json:"startedAt"`
-	DurationMs  int64           `json:"durationMs"`
-	Status      string          `json:"status"`
-	RawBytes    int             `json:"rawBytes"`
-	OutputBytes int             `json:"outputBytes"`
-	SavedBytes  int             `json:"savedBytes"`
-	SavedTokens int             `json:"savedTokens"`
-	SavedPct    float64         `json:"savedPct"`
-	Mechanism   string          `json:"mechanism"`
-	SpanCount   int             `json:"spanCount"`
-	Spans       []traceSpanItem `json:"spans,omitempty"`
+	StartedAt           string          `json:"startedAt"`
+	DurationMs          int64           `json:"durationMs"`
+	Status              string          `json:"status"`
+	RawBytes            int             `json:"rawBytes"`
+	OutputBytes         int             `json:"outputBytes"`
+	SavedBytes          int             `json:"savedBytes"`
+	SavedTokens         int             `json:"savedTokens"`
+	SavedPct            float64         `json:"savedPct"`
+	Mechanism           string          `json:"mechanism"`
+	QualityScore        int             `json:"qualityScore"`
+	QualitySalientPct   float64         `json:"qualitySalientPct"`
+	QualityCriticalLost int             `json:"qualityCriticalLost"`
+	SpanCount           int             `json:"spanCount"`
+	Spans               []traceSpanItem `json:"spans,omitempty"`
 }
 
 func attrInt(m map[string]any, key string) int {
@@ -68,6 +71,23 @@ func attrInt(m map[string]any, key string) int {
 	case json.Number:
 		n, _ := v.Int64()
 		return int(n)
+	}
+	return 0
+}
+func attrFloat(m map[string]any, key string) float64 {
+	if m == nil {
+		return 0
+	}
+	switch v := m[key].(type) {
+	case float64:
+		return v
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case json.Number:
+		f, _ := v.Float64()
+		return f
 	}
 	return 0
 }
@@ -102,7 +122,7 @@ func (s *Server) loadTraceSpans(traceID string) []traceSpanItem {
 }
 
 func summarizeTrace(m traceMeta, spans []traceSpanItem) traceSummary {
-	t := traceSummary{traceMeta: m, SpanCount: len(spans), Spans: spans}
+	t := traceSummary{traceMeta: m, SpanCount: len(spans), Spans: spans, QualityScore: -1}
 	if m.StartedNs > 0 {
 		t.StartedAt = time.Unix(0, m.StartedNs).UTC().Format(time.RFC3339Nano)
 	}
