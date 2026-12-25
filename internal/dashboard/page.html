@@ -193,7 +193,7 @@
             <div class="active-meta">
               <span id="active-since"></span>
               <span>会话总 Token <b id="active-session-total">—</b></span>
-              <span id="active-cost-wrap" hidden>会话成本 <b id="active-cost">—</b></span>
+              <span id="active-cost-wrap" hidden>开启后成本 <b id="active-cost">—</b></span>
             </div>
           </div>
         </div>
@@ -297,10 +297,10 @@
         }
         const costWrap = $('active-cost-wrap');
         if (costWrap) {
-          const cost = Number(s.sessionCostUsd || 0);
-          if (cost > 0) {
+          const activeCost = Number(s.activeCostUsd || 0);
+          if (activeCost > 0) {
             costWrap.hidden = false;
-            $('active-cost').textContent = `$${cost.toFixed(2)}`;
+            $('active-cost').textContent = `$${activeCost.toFixed(2)}`;
           } else {
             costWrap.hidden = true;
           }
@@ -323,10 +323,16 @@
       const savedUsd = Number(s.estimatedSavedCostUsd || 0);
       if (savedUsd > 0) {
         costBox.hidden = false;
+        costBox.querySelector('small').textContent = '节省成本';
         $('saved-cost').textContent = `$${savedUsd.toFixed(2)}`;
-        costBox.title = `开启后累计估算节省 · 会话成本 $${Number(s.sessionCostUsd || 0).toFixed(2)}`;
+        costBox.title = `开启后累计估算节省 · 开启后成本 $${Number(s.activeCostUsd || 0).toFixed(2)}`;
       } else {
-        costBox.hidden = true;
+        // Zero unit price (free model): show the saved token count instead.
+        costBox.hidden = false;
+        costBox.querySelector('small').textContent = '节省 Token';
+        $('saved-cost').textContent = fmt(cumAvail ? s.estimatedCumulativeSavedTokens : s.savedTokens);
+        $('saved-cost').style.color = 'var(--blue)';
+        costBox.title = '当前会话模型单价为 0，展示累计节省 Token';
       }
     }
     const bd = Array.isArray(s.breakdown) ? s.breakdown : [];

@@ -34,7 +34,7 @@ func TestCumulativeEstimate(t *testing.T) {
 		t.Fatal(err)
 	}
 	const baseMs = int64(1_700_000_000_000)
-	tokJSON := `{"tokens":{"input":100,"cache":{"read":400}}}`
+	tokJSON := `{"tokens":{"input":100,"cache":{"read":400}},"cost":0.1}`
 	for _, ts := range []int64{baseMs + 1000, baseMs + 5000, baseMs + 6000, baseMs + 9000} {
 		if _, err := db.Exec(`INSERT INTO session_message VALUES('ses_test','assistant',?,?)`, ts, tokJSON); err != nil {
 			t.Fatal(err)
@@ -98,6 +98,7 @@ func TestCumulativeEstimate(t *testing.T) {
 		TotalContextTokens             int64   `json:"totalContextTokens"`
 		EstimatedSavedCostUsd          float64 `json:"estimatedSavedCostUsd"`
 		SessionCostUsd                 float64 `json:"sessionCostUsd"`
+		ActiveCostUsd                  float64 `json:"activeCostUsd"`
 		ActiveContextTokens            int64   `json:"activeContextTokens"`
 		ActiveSince                    string  `json:"activeSince"`
 		Cumulative                     struct {
@@ -144,8 +145,9 @@ func TestCumulativeEstimate(t *testing.T) {
 	if sum.ActiveSince == "" {
 		t.Fatalf("activeSince should be set")
 	}
-	// ses_test cumulative saved = 9000 tokens of 1000 context tokens at $0.50.
-	if sum.EstimatedSavedCostUsd != 4.5 || sum.SessionCostUsd != 0.5 {
-		t.Fatalf("saved cost = %v (session %v), want 4.5 (0.5)", sum.EstimatedSavedCostUsd, sum.SessionCostUsd)
+	// Active window cost: 3 OpenCode requests * $0.10 = $0.30, active context
+	// 2150 tokens; estimated saving 9400 tokens -> 9400 * 0.30 / 2150 = $1.31.
+	if sum.EstimatedSavedCostUsd != 1.31 || sum.ActiveCostUsd != 0.3 || sum.SessionCostUsd != 0.5 {
+		t.Fatalf("saved cost = %v active %v session %v, want 1.31 / 0.3 / 0.5", sum.EstimatedSavedCostUsd, sum.ActiveCostUsd, sum.SessionCostUsd)
 	}
 }

@@ -382,6 +382,7 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		"activeSince":                    cum.ActiveSince,
 		"cumulativeSavedPct":             cum.CumulativeSavedPct,
 		"sessionCostUsd":                 cum.SessionCostUSD,
+		"activeCostUsd":                  cum.ActiveCostUSD,
 		"estimatedSavedCostUsd":          cum.EstimatedSavedCostUSD,
 		"savedBytes":                     savedBytes,
 		"savingRatePct":                  round1(rate),

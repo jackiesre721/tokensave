@@ -37,6 +37,7 @@ type cumulativeStats struct {
 	ActiveSince            string  `json:"activeSince"`
 	OutputTokens           int64   `json:"totalOutputTokens"`
 	SessionCostUSD         float64 `json:"sessionCostUsd"`
+	ActiveCostUSD          float64 `json:"activeCostUsd"`
 	EstimatedSavedCostUSD  float64 `json:"estimatedSavedCostUsd"`
 	CumulativeSavedPct     float64 `json:"cumulativeSavedPct"`
 	AverageMultiplier      float64 `json:"averageMultiplier"`
@@ -429,6 +430,28 @@ func opencodeActiveContextTokens(sessions []string, starts map[string]int64) int
 	return total
 }
 
+// opencodeActiveCostUSD sums the recorded cost of assistant requests after the
+// session's tokensave start time.
+func opencodeActiveCostUSD(sessionID string, startMs int64) float64 {
+	if sessionID == "" || startMs <= 0 {
+		return 0
+	}
+	path := opencodeDBPath()
+	if _, err := os.Stat(path); err != nil {
+		return 0
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(2000)")
+	if err != nil {
+		return 0
+	}
+	defer db.Close()
+	var cost float64
+	_ = db.QueryRow(`SELECT COALESCE(SUM(COALESCE(json_extract(data,'$.cost'),0)),0)
+		FROM session_message WHERE session_id=? AND type='assistant' AND time_created>=?`,
+		sessionID, startMs).Scan(&cost)
+	return cost
+}
+
 func claudeActiveContextTokens(sessions []string, starts map[string]int64) int64 {
 	dir := claudeProjectsDir()
 	if _, err := os.Stat(dir); err != nil || len(sessions) == 0 {
@@ -591,7 +614,6 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 			res.MatchedSessions++
 		}
 	}
-	savedBySession := map[string]int64{}
 	for _, tr := range traces {
 		mult := int64(1)
 		if ts := times[tr.session]; len(ts) > 0 {
@@ -606,20 +628,21 @@ func (s *Server) cumulativeForProject(project string) cumulativeStats {
 		res.FilterCumulativeTokens += tr.filterTok * mult
 		res.HookCumulativeTokens += tr.hookTok * mult
 		res.EstimatedTotalTokens += (tr.filterTok + tr.hookTok) * mult
-		if saved := (tr.filterTok + tr.hookTok) * mult; saved > 0 {
-			savedBySession[tr.session] += saved
-		}
 	}
-	// Estimate saved cost using each OpenCode session's blended cost per
-	// context token (session_v2.cost / session context tokens). Claude
-	// transcripts carry no cost, so they are excluded from the dollar figure.
-	var savedCost float64
-	for sid, saved := range savedBySession {
-		if t, ok := ocTok[sid]; ok && t.cost > 0 && t.context > 0 {
-			savedCost += float64(saved) * t.cost / float64(t.context)
-		}
+	// Estimate saved cost from the actual price paid inside the tokensave-active
+	// window: sum assistant request costs after each session's first trace
+	// (session_message.data.cost), and multiply by the saved/context ratio of
+	// the same window. Free or zero-priced models therefore yield $0 instead of
+	// borrowing historical pricing from before tokensave was enabled.
+	var activeCost float64
+	for _, sid := range allSessions {
+		activeCost += opencodeActiveCostUSD(sid, starts[sid])
 	}
-	res.EstimatedSavedCostUSD = math.Round(savedCost*100) / 100
+	res.ActiveCostUSD = math.Round(activeCost*100) / 100
+	if res.ActiveContextTokens > 0 && activeCost > 0 {
+		savedCost := float64(res.EstimatedTotalTokens) * activeCost / float64(res.ActiveContextTokens)
+		res.EstimatedSavedCostUSD = math.Round(savedCost*100) / 100
+	}
 	res.SessionCostUSD = math.Round(res.SessionCostUSD*100) / 100
 	res.Available = res.MatchedSessions > 0
 	if res.OneShotTokens > 0 {
