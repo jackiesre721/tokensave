@@ -131,6 +131,14 @@ func TestAdapters(t *testing.T) {
 	if err := st.DB.QueryRow(`SELECT COUNT(*) FROM events WHERE kind='index'`).Scan(&n); err != nil || n == 0 {
 		t.Fatalf("claude post should index output, events=%d err=%v", n, err)
 	}
+	// Claude PostToolUse cannot replace output, so it must not claim savings.
+	var clSaved, clIndex int
+	if err := st.DB.QueryRow(`SELECT COUNT(*) FROM trace_spans WHERE name='hook.after' AND json_extract(attrs,'$.action')='index' AND CAST(json_extract(attrs,'$.saved_tokens') AS INTEGER)=0`).Scan(&clIndex); err != nil || clIndex == 0 {
+		t.Fatalf("claude post should record an index-only trace, n=%d err=%v", clIndex, err)
+	}
+	if err := st.DB.QueryRow(`SELECT COALESCE(SUM(CAST(json_extract(attrs,'$.saved_tokens') AS INTEGER)),0) FROM trace_spans WHERE name='hook.after' AND json_extract(attrs,'$.tool')='Bash'`).Scan(&clSaved); err != nil || clSaved != 0 {
+		t.Fatalf("claude post must not record saved tokens, got %d err=%v", clSaved, err)
+	}
 	// SessionStart
 	if ss := ClaudeHook(st, "SessionStart", []byte(`{"hook_event_name":"SessionStart","session_id":"s1","cwd":"`+dir+`"}`)); !strings.Contains(ss, "additionalContext") {
 		t.Fatalf("claude sessionstart: %s", ss)
@@ -138,5 +146,24 @@ func TestAdapters(t *testing.T) {
 	// extractText variants
 	if got := extractText(map[string]any{"content": []any{map[string]any{"text": "abc"}}}); got != "abc" {
 		t.Fatalf("extractText content: %q", got)
+	}
+}
+
+func TestExecuteToolOutputIsCompressed(t *testing.T) {
+	st := testStore(t)
+	dir := t.TempDir()
+	lines := make([]string, 0, 200)
+	for i := 0; i < 200; i++ {
+		lines = append(lines, "result_"+itoa(i)+": match in file_"+itoa(i%17)+" value="+itoa(i*13))
+	}
+	bigOut := strings.Join(lines, "\n")
+	out := HandleAfter(st, BatchContext{Project: "p", Root: dir, Agent: "opencode", Session: "s1",
+		Tool: "execute", Args: map[string]any{"code": "search({query:'x'})"}, Text: bigOut})
+	if out["action"] != "replace" {
+		t.Fatalf("execute output should be compressed, got action=%v", out["action"])
+	}
+	ctx, _ := out["context"].(string)
+	if len(ctx) >= len(bigOut) || !strings.Contains(ctx, "more: ts_search") {
+		t.Fatalf("unexpected execute context: %d bytes of %d", len(ctx), len(bigOut))
 	}
 }

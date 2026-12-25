@@ -22,6 +22,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -53,7 +54,9 @@ FACT_PATTERNS = [
     )),
     ("key", re.compile(r"^\s*(?:-\s*)?([A-Za-z_$][\w$]*)\s*:\s*([^,\n]{3,70}),?\s*$")),
 ]
-BAD_VALUES = {"true", "false", "null", "undefined", "return", "void 0", "NaN", "Infinity"}
+BAD_VALUES = {"true", "false", "null", "undefined", "return", "void 0", "NaN", "Infinity",
+              "boolean", "string", "number", "any", "unknown", "object", "void", "never",
+              "bigint", "symbol", "Date", "Promise"}
 GENERIC_KEYS = {"last", "first", "next", "prev", "i", "j", "k", "e", "t", "v", "x", "y"}
 PRIORITY = {"fn": 3, "const": 2, "key": 1}
 
@@ -158,6 +161,69 @@ def load_sources(db_path: Path, project: str, min_bytes: int) -> list[dict]:
     return out
 
 
+def load_opencode_sources(db_path: Path, trace_db: Path, min_bytes: int, max_bytes: int,
+                          since_ms: int | None = None) -> list[dict]:
+    """Collect raw tool outputs from OpenCode's local DB for small-output tests.
+
+    Sessions that tokensave already traced are skipped: their stored outputs may
+    already be hook digests, which would test digest-of-digest instead of real
+    raw output.
+    """
+    if not db_path.exists():
+        raise SystemExit(f"OpenCode DB not found: {db_path}")
+    traced = set()
+    if trace_db.exists():
+        try:
+            tc = sqlite3.connect(f"file:{trace_db}?mode=ro", uri=True)
+            traced = {r[0] for r in tc.execute("SELECT DISTINCT session FROM traces WHERE session<>''")}
+            tc.close()
+        except Exception:
+            traced = set()
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    dirs = dict(con.execute("SELECT id, directory FROM session_v2"))
+    q = "SELECT session_id, time_created, data FROM session_part WHERE json_extract(data,'$.type')='tool' ORDER BY time_created"
+    seen = set()
+    out = []
+    for sid, tc, data in con.execute(q):
+        if sid in traced or (since_ms and tc and tc < since_ms):
+            continue
+        try:
+            d = json.loads(data)
+        except Exception:
+            continue
+        st = d.get("state") or {}
+        if st.get("status") != "completed":
+            continue
+        parts = st.get("content") or []
+        text = "".join(c.get("text") or "" for c in parts
+                       if isinstance(c, dict) and c.get("type") == "text")
+        nbytes = len(text.encode())
+        if nbytes < min_bytes or nbytes > max_bytes:
+            continue
+        h = hashlib.sha1(text.encode()).hexdigest()
+        if h in seen:
+            continue
+        seen.add(h)
+        inp = st.get("input") or {}
+        label = ""
+        for k in ("command", "path", "filePath", "file_path", "url"):
+            if isinstance(inp.get(k), str) and inp.get(k):
+                label = inp[k]
+                break
+        if not label:
+            label = d.get("name") or "output"
+        directory = dirs.get(sid, "")
+        out.append({
+            "id": len(out) + 1,
+            "project": os.path.basename(directory.rstrip("/")) if directory else "opencode",
+            "label": label[:400],
+            "bytes": nbytes,
+            "text": text,
+        })
+    con.close()
+    return out
+
+
 def pick_questions(sources: list[dict], want: int, max_per_source: int = 2) -> tuple[list[dict], list[dict]]:
     eligible = []
     for s in sources:
@@ -201,11 +267,17 @@ def pick_questions(sources: list[dict], want: int, max_per_source: int = 2) -> t
 
 
 def compress_with_hook(text: str, label: str, proj_dir: Path, data_dir: Path,
-                       call_id: str, digest_pct: int | None) -> tuple[str, str]:
+                       call_id: str, digest_pct: int | None,
+                       post_bytes: int | None = None,
+                       min_budget: int | None = None) -> tuple[str, str]:
     env = qe.BASE_ENV.copy()
     env["TOKENSAVE_DATA_DIR"] = str(data_dir)
     if digest_pct is not None:
         env["TOKENSAVE_DIGEST_PCT"] = str(digest_pct)
+    if post_bytes is not None:
+        env["TOKENSAVE_POST_BYTES"] = str(post_bytes)
+    if min_budget is not None:
+        env["TOKENSAVE_MIN_BUDGET"] = str(min_budget)
     payload = {
         "event": "after", "tool": "shell", "session": "trace-eval", "callID": call_id,
         "agent": "opencode", "directory": str(proj_dir),
@@ -268,8 +340,16 @@ def main():
     ap.add_argument("--project", default="openidea")
     ap.add_argument("--sources", type=int, default=16, help="max sources to sample")
     ap.add_argument("--questions", type=int, default=30, help="max generated questions")
+    ap.add_argument("--corpus", choices=["sources", "opencode"], default="sources",
+                    help="sources: indexed tokensave outputs; opencode: raw tool outputs from OpenCode DB")
+    ap.add_argument("--opencode-db", default=os.environ.get(
+        "TOKENSAVE_OPENCODE_DB", os.path.expanduser("~/.local/share/opencode/opencode.db")))
     ap.add_argument("--min-bytes", type=int, default=2500)
+    ap.add_argument("--max-bytes", type=int, default=10_000_000)
+    ap.add_argument("--since-hours", type=float, default=0)
     ap.add_argument("--digest-pct", type=int, default=None, help="override hook digest budget percent")
+    ap.add_argument("--post-bytes", type=int, default=None, help="override hook index threshold bytes")
+    ap.add_argument("--min-budget", type=int, default=None, help="override hook minimum digest budget bytes")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--tolerance", type=float, default=0.0,
                     help="allowed recovery accuracy drop vs raw (pp)")
@@ -282,7 +362,12 @@ def main():
     qe.NO_CACHE = args.fresh
     qe.ensure_binary()
 
-    sources = load_sources(Path(args.db), args.project, args.min_bytes)
+    if args.corpus == "opencode":
+        since = int((time.time() - args.since_hours * 3600) * 1000) if args.since_hours > 0 else None
+        sources = load_opencode_sources(Path(args.opencode_db), Path(args.db),
+                                        args.min_bytes, args.max_bytes, since)
+    else:
+        sources = load_sources(Path(args.db), args.project, args.min_bytes)
     picked_sources, questions = pick_questions(sources, args.questions)
     if not questions:
         raise SystemExit(f"no questions could be generated from {len(sources)} sources")
@@ -299,7 +384,7 @@ def main():
     for i, pid in enumerate(dict.fromkeys(q["source_id"] for q in questions)):
         s = by_source[pid]
         out, sid = compress_with_hook(s["text"], s["label"], proj_dir, data_dir,
-                                      f"call_{i}", args.digest_pct)
+                                      f"call_{i}", args.digest_pct, args.post_bytes, args.min_budget)
         compressed[pid] = {"text": out, "sid": sid}
 
     # Build tasks for the 3 conditions.

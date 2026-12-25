@@ -26,7 +26,10 @@ const (
 	// offset/limit is denied in favour of indexed access.
 	ReadDenyBytes = 16384
 	// PostIndexBytes is the size above which a tool output is chunk-indexed.
-	PostIndexBytes = 3072
+	// Lowered from 3072 to cover the many 1.4-3 KB outputs that otherwise pass
+	// through untouched; validated on 30 real 1.4-2 KB OpenCode outputs
+	// (evals/trace_quality_eval.py --corpus opencode): recovery accuracy 100%.
+	PostIndexBytes = 1400
 	// PostInlineBudget is the byte budget of intent-selected chunks shown inline.
 	PostInlineBudget = 8000
 )
@@ -43,6 +46,9 @@ type BatchContext struct {
 	Args      map[string]any
 	Text      string // for "after": the output text to inspect
 	Event     string // before | after | system
+	// IndexOnly stores the output for retrieval without claiming a replacement
+	// (Claude Code PostToolUse cannot replace the tool output).
+	IndexOnly bool
 }
 
 func str(m map[string]any, keys ...string) string {
@@ -71,6 +77,16 @@ func intVal(m map[string]any, keys ...string) int {
 		}
 	}
 	return 0
+}
+
+// envBound reads an integer tuning override in [lo, hi], or returns def.
+func envBound(name string, def, lo, hi int) int {
+	if v := os.Getenv(name); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= lo && n <= hi {
+			return n
+		}
+	}
+	return def
 }
 
 // HandleBefore decides what to do before a tool executes. It returns one of:
@@ -170,11 +186,11 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	// Lossless cleanup first: ANSI/CRLF/trailing spaces, pretty JSON compaction,
 	// blank-line runs. shrinks the output without dropping content.
 	text := filter.CleanOutput(rawText)
-	if len(text) < PostIndexBytes {
+	if len(text) < envBound("TOKENSAVE_POST_BYTES", PostIndexBytes, 200, 100000) {
 		return map[string]any{"action": "allow"}
 	}
 	switch tool {
-	case "bash", "shell", "command", "execute_command", "terminal", "read", "read_file", "webfetch", "web_fetch", "grep", "glob", "task":
+	case "bash", "shell", "command", "execute_command", "terminal", "execute", "read", "read_file", "webfetch", "web_fetch", "grep", "glob", "task":
 		// handled below
 	default:
 		return map[string]any{"action": "allow"}
@@ -195,8 +211,26 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	if err != nil {
 		return map[string]any{"action": "allow"}
 	}
-	chunks, _ := index.SourceChunks(st, src.SourceID)
 	sid := fmt.Sprintf("s%d", src.SourceID)
+	if hc.IndexOnly {
+		// Silent indexing only: the original output stays in the host context,
+		// so record zero savings (the source is still searchable).
+		returned := len(rawText)
+		recordEvent(st, hc, "index", sid, label, true, 0, "indexed "+itoa(src.Bytes)+" bytes into "+itoa(src.Chunks)+" chunks", returned, returned)
+		q := quality.Check(rawText, rawText)
+		attrs := map[string]any{
+			"action": "index", "tool": hc.Tool, "source_id": sid, "input_bytes": returned, "returned_bytes": returned,
+			"saved_bytes": 0, "saved_tokens": 0, "digest": false, "indexed_bytes": src.Bytes, "chunks": src.Chunks,
+		}
+		for k, v := range q.Attrs() {
+			attrs[k] = v
+		}
+		tid := traces.DeriveTraceID(agentOf(hc), hc.Session, hc.CallID)
+		traces.Record(st, traces.Meta{TraceID: tid, Session: hc.Session, Project: hc.Project, Agent: agentOf(hc), Tool: hc.Tool, CallID: hc.CallID, MessageID: hc.MessageID},
+			traces.Span{Name: "hook.after", StartNs: analyzeStart, EndNs: time.Now().UnixNano(), Attrs: attrs})
+		return map[string]any{"action": "allow"}
+	}
+	chunks, _ := index.SourceChunks(st, src.SourceID)
 	// Scale the inline budget with the input so mid-sized outputs (4-8 KB,
 	// typical of git/log/test commands during normal development) still get
 	// compressed instead of passing through untouched because the default
@@ -208,17 +242,12 @@ func HandleAfter(st *store.Store, hc BatchContext) map[string]any {
 	// bytes. Scale the budget accordingly.
 	// TOKENSAVE_DIGEST_PCT overrides the 38% budget for offline tuning
 	// (evals/trace_quality_eval.py sweeps it against real trace replays).
-	pct := 38
-	if v := os.Getenv("TOKENSAVE_DIGEST_PCT"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 10 && n <= 90 {
-			pct = n
-		}
-	}
+	pct := envBound("TOKENSAVE_DIGEST_PCT", 38, 10, 90)
 	if target := len(text) * pct / 100; target < inlineBudget {
 		inlineBudget = target
 	}
-	if inlineBudget < 1200 {
-		inlineBudget = 1200
+	if minBudget := envBound("TOKENSAVE_MIN_BUDGET", 800, 200, 8000); inlineBudget < minBudget {
+		inlineBudget = minBudget
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "[tokensave] output indexed as source %s · %d bytes · %d chunks\n", sid, src.Bytes, src.Chunks)

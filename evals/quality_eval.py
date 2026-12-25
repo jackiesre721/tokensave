@@ -56,7 +56,7 @@ BASE_ENV.update({"LC_ALL": "C.UTF-8", "NO_COLOR": "1", "TERM": "dumb"})
 def run(argv, *, cwd=None, env=None, input_text=None, timeout=300):
     p = subprocess.run(
         argv, cwd=str(cwd) if cwd else None, env=env, input=input_text,
-        text=True, capture_output=True, timeout=timeout,
+        text=True, capture_output=True, timeout=timeout, errors="replace",
     )
     return p
 

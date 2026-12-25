@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "evaluatedAt": "2026-12-25T03:23:23Z",
+  "evaluatedAt": "2026-12-25T04:12:19Z",
   "benchmark": "evals/trace_quality_eval.py",
   "project": "openidea",
   "model_requested": "haiku",
@@ -201,8 +201,8 @@
       "accuracy_pct": 93.3,
       "context_bytes_total": 107072,
       "input_tokens_total": 33878,
-      "output_tokens_total": 2473,
-      "cost_usd": 0.215303
+      "output_tokens_total": 2480,
+      "cost_usd": 0.215406
     }
   },
   "keptPct": {
@@ -484,6 +484,6 @@
       }
     ]
   },
-  "elapsedS": 3.0,
+  "elapsedS": 1.6,
   "notes": "Trace replay: facts auto-extracted from real tokensave sources; same model (claude --bare, no tools) answers raw / compressed / compressed+ts_search. Deterministic regex grading. Gate fails if recovery accuracy drops below raw."
 }

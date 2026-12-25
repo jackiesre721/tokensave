@@ -223,7 +223,9 @@ func ClaudeHook(st *store.Store, event string, raw []byte) string {
 		}
 		// Claude Code PostToolUse cannot replace the tool output; returning a
 		// digest as additionalContext would keep the original output and add
-		// more tokens on top. Index silently so ts_search still works for free.
+		// more tokens on top. Index silently (IndexOnly) so ts_search works
+		// without recording fake savings.
+		hc.IndexOnly = true
 		_ = HandleAfter(st, hc)
 		return ""
 	case "sessionstart":
